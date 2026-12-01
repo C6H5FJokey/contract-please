@@ -6,6 +6,7 @@ export const boshi: Chapter = {
   "revision": 4,
   "title": "泊石展务",
   "setting": "岗位：展务执行助理",
+  "teaser": "面试说税前八千，签前先看清纸上怎么算。",
   "contact": {
     "name": "林悦",
     "role": "招聘 HR",

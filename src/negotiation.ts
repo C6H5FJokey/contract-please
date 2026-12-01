@@ -268,6 +268,8 @@ export function openNegotiation(chapter: Chapter, compiled: string, saved?: Save
       },
       proof: phase === "active" && proof ? {
         count: proof.steps.length, confirmed, defer: proof.defer.text,
+        minQuotes: proof.minQuotes,
+        claim, speaker: claimSpeaker,
         canSubmit: proof.minQuotes !== undefined && confirmed.length >= proof.minQuotes,
       } : null,
     }),
