@@ -65,6 +65,7 @@ VAR offeredA6 = false
 -> END
 
 === resume ===
+先别关，我想把刚才那件事说清楚。 # player
 行，就接着刚才那件事说。文件和改过的稿子都在，你按最新版看。
 -> END
 
@@ -141,21 +142,33 @@ VAR offeredA6 = false
 === pending_pay ===
 刚才说的结算改法，我想再对一遍。 # player
 + {has_proof("P3") && not has_amendment("A3")} [确认一下：没做满七天，也按实际天数结。 # choice:confirm-days]
-    {offeredA3: -> T4FOptions}
-    -> T4F
+    -> T4resumeDays
 + {has_proof("P4") && not has_amendment("A4")} [确认一下：离场以后，怎么申请最后一笔工资。 # choice:confirm-exit]
-    {offeredA4: -> T4MOptions}
-    -> T4L
+    -> T4resumeExit
 + [我想再看一遍材料，先谈另一处。 # choice:check-other]
     -> pay_review
+
+=== T4resumeDays ===
+{offeredA3:
+    还是刚才那套：删掉七天门槛，从上班第一天起按出勤算。你看按这个改吗？
+    -> T4FOptions
+}
+-> T4F
+
+=== T4resumeExit ===
+{offeredA4:
+    还是刚才那套：账号照关，改用个人邮箱提交结算申请，人事给回执并转主管核对。按这个改吗？
+    -> T4MOptions
+}
+-> T4L
 
 === pay_review ===
 你想问头七天怎么算，还是走了以后怎么申请？
 + {not has_amendment("A3")} [我想再问问第一周的工资怎么算。 # choice:days]
-    {has_proof("P3"): -> T4F}
+    {has_proof("P3"): -> T4resumeDays}
     -> T4C
 + {not has_amendment("A4")} [我想弄清离场后怎么申请工资。 # choice:exit]
-    {has_proof("P4"): -> T4L}
+    {has_proof("P4"): -> T4resumeExit}
     -> T4H
 + [这两件事我先记下了。 # choice:later]
     -> desk
@@ -198,13 +211,16 @@ VAR offeredA6 = false
 
 === T1B ===
 真有问题你找我，我去问结算组，哪能让你自己跑两家公司。
+-> T1BOptions
+
+=== T1BOptions ===
 + [找你是联系办法。我想问的是：数字那边还没拨款，商务也要按十号先付吗？ # choice:promise]
     -> T1E
 + [这张分工单能发我吗？我把付款那一段看完再问。 # choice:file]
     -> D05_T1C
 + [那你在群里说一句你负责，我就不看公司这一栏了。 # choice:personal]
     你随时能找我，但工资又不是从我个人卡里出。两家公司怎么结，还是得看文件。
-    -> T1B
+    -> T1BOptions
 
 === D05_T1C ===
 # request:D05
@@ -228,11 +244,19 @@ VAR offeredA6 = false
 # file:D06
 + [管理这边清楚了。发钱那边如果没收到拨款，还要按期付给我吗？ # choice:promise]
     -> T1E
-+ [这份安排我留着。我回合同看一下入职阶段。 # choice:later]
++ [{has_amendment("A2"):这份安排我留着，先回合同看看。|这份安排我留着。我回合同看一下入职阶段。} # choice:later]
     -> desk
 + [孟乔能直接替公司答应工资一定到账吗？ # choice:personal]
     你哪天来、做了什么，我能确认。拨款不归我管，工资能不能按时到，得公司给你准话。 # speaker:meng
-    -> T1C
+    -> T1DOptions
+
+=== T1DOptions ===
++ [管理这边清楚了。那发钱那边如果没收到拨款，商务还要按期付给我吗？ # choice:promise]
+    -> T1E
++ {not has_file("D05")} [那把正文提的分工单发我吧，我看看付款那段怎么写。 # choice:file]
+    -> D05_T1C
++ [我先回合同再核一下。 # choice:later]
+    -> desk
 
 === T1E ===
 {has_proof("P1"):
@@ -245,6 +269,9 @@ VAR offeredA6 = false
 === T1F ===
 -> invite_zheng ->
 单子只是把两边的账分开。真有钱没拨过来，我去协调，不会叫你自己催。 # speaker:zheng
+-> T1FOptions
+
+=== T1FOptions ===
 + [那就写明不等内部拨款。数字实际安排工作，能不能由数字签，也由数字按期付？ # choice:direct]
     -> T1G
 + [你都在群里保证十号发了，那我先信你这句话。 # choice:informal]
@@ -254,6 +281,7 @@ VAR offeredA6 = false
 
 === T1resume ===
 {offeredA1:
+    还是刚才说的：改由数字直接签、按期付，商务只帮忙办手续。你看按这个改吗？ # speaker:zheng
     -> T1GOptions
 }
 -> T1F
@@ -283,7 +311,7 @@ VAR offeredA6 = false
     -> desk
 + [那就写成由你个人承担所有工资。 # choice:personal]
     工资是公司发，写成我个人欠你可不行。 # speaker:zheng
-    -> T1F
+    -> T1FOptions
 
 === T1I ===
 数字直接签、按时付，我可以答应；商务只办手续。但再要两家公司一起担保，这个我批不了。 # speaker:zheng
@@ -346,11 +374,14 @@ VAR offeredA6 = false
 第一天开账号，我讲半小时规矩，然后就直接做资讯和尺寸适配。你做的稿我看完是要发的，不是练手用的废稿。 # speaker:meng
 如果第一周没做完，就得我继续改到能交？ # player
 对，哪里不行我会说，也会带你改。但活是你的，不是坐在旁边看我做。 # speaker:meng
+-> T2COptions
+
+=== T2COptions ===
 + [那我请许然把就业身份和这份工作安排一起核一下。 # choice:probation]
     -> T2D
 + [你说会带我，能否把所有任务都改成不用交付的练习？ # choice:practice]
     这个岗位就是补交付的人。带你熟悉不等于三个月都不承担任务。 # speaker:meng
-    -> T2C
+    -> T2COptions
 + [第一周的量我知道了。我先回去看合同。 # choice:later]
     -> desk
 
@@ -374,6 +405,7 @@ VAR offeredA6 = false
 
 === T2resume ===
 {offeredA2:
+    还是刚才那套：从十二月一号起签一年劳动合同，前两个月试用，七千六不变。你看按这个改吗？ # speaker:zheng
     -> T2FOptions
 }
 -> T2E
@@ -432,6 +464,9 @@ VAR offeredA6 = false
 岗位这条能具体一点吗？我第一周要做什么，哪些材料能看？ # player
 -> invite_meng ->
 先做资讯整理和尺寸适配。发出前我把关，但你得自己动手，不是来看我做。 # speaker:meng
+-> T3AOptions
+
+=== T3AOptions ===
 + [给我看首周安排吧。我想知道交付量和复核怎么走。 # choice:schedule]
     -> D06_T3B
 + [我会接触客户报价、后台数据或者未公开计划吗？ # choice:access]
@@ -451,19 +486,22 @@ VAR offeredA6 = false
 第一周六条资讯、十二份适配。先交两份让我看，方向对了再做剩下的，别把十二份全做完才发现尺寸理解错了。 # speaker:meng
 当天做不完，我就得自己留下来补吗？ # player
 做不完先告诉我卡在哪儿，我会调任务。真要加时间，我在群里写清楚、记好，不会一句「工资里包含了」就算完。 # speaker:meng
-+ [这份安排我保存。我再去核入职阶段的写法。 # choice:later]
++ [{has_amendment("A2"):这份安排我保存，先回合同看看。|这份安排我保存。我再去核入职阶段的写法。} # choice:later]
     -> desk
 + [我想知道做这些稿到底开放哪些资料。 # choice:access]
     -> D10_T3C
 + [这些任务都由你来核，出勤也是你确认？ # choice:attendance]
     对。交稿和出勤是两本账：来了不代表稿子一定行，稿子要改也不代表这天没来。 # speaker:meng
-    -> T3A
+    -> T3AOptions
 
 === T3C ===
 你只用网上已经公开的资料。报价、后台、没公开的计划，这个岗位都不开权限，也别借别人账号看。 # speaker:meng
+-> T3COptions
+
+=== T3COptions ===
 + [不开权限之外，会不会让我旁听会议或者帮忙转这些文件？ # choice:meetings]
     现在没有这种安排。以后真要加，我会先跟你说清楚加什么。 # speaker:meng
-    -> T3A
+    -> T3AOptions
 + [那我做过的公开稿件，离开以后能放进作品集吗？ # choice:portfolio]
     -> T3E
 + [这张权限确认我留着。 # choice:later]
@@ -479,7 +517,7 @@ VAR offeredA6 = false
     -> D06_T3B
 + [只要起止隔了九小时，就必须把一小时午休也算加班。 # choice:overtime]
     午休真干活当然要算。现在写的是完整休一小时，不能看到上下班时间就多算一小时。 # speaker:meng
-    -> T3A
+    -> T3AOptions
 
 === T3E ===
 公开页面链接可以留，也可以写清楚自己负责哪部分。但客户原文件别直接拷走，署名也得看客户授权。 # speaker:meng
@@ -488,8 +526,8 @@ VAR offeredA6 = false
     -> desk
 + [能把所有客户原文件都默认授权我带走吗？ # choice:source]
     这个我不能替客户答应。我只能确认你做过哪部分。 # speaker:meng
-    -> T3C
-+ [我先看离职附件是不是也按这个范围写的。 # choice:later]
+    -> T3COptions
++ [{has_amendment("A6"):明白，我先回合同看看。|我先看离职附件是不是也按这个范围写的。} # choice:later]
     -> desk
 
 === T4A ===
@@ -497,7 +535,7 @@ VAR offeredA6 = false
 新人总得适应几天，系统也是一批一批录的。放心，不是非得做满一个月才有钱。
 + [假设我正常做了五天，之后依法办好离场，这五天怎么算？ # choice:days]
     -> T4B
-+ [把结算说明发我，我看一下「建记录」到底指哪一步。 # choice:file]
++ [把结算说明发我，我看一下「一批一批录」到底怎么算。 # choice:file]
     -> D04_T4C
 + [离场账号会收回吧？那我用什么报最后一次结算？ # choice:exit]
     -> T4H
@@ -547,19 +585,24 @@ VAR offeredA6 = false
 === T4E ===
 第一周就有正式活，安排可以给你看。有人带不等于你的稿没人用。 # speaker:meng
 不过丑话说前面，真要走，手头的东西得交接好。你做了一半的稿放哪儿，总不能让我猜。 # speaker:meng
+-> T4EOptions
+
+=== T4EOptions ===
 + [交接我肯定办。那这五天的钱，不会因为我没干满七天就没了吧？ # choice:promise]
     -> T4D
 + [你会给我自己的出勤和交接记录吗？ # choice:records]
     你的那份可以给你。出勤和交接记录在我这儿，账号删了，记录也不会跟着没。 # speaker:meng
-    # file:D06
-    -> T4C
-+ [我先把这个工作安排和结算说明放一起看。 # choice:file]
-    # file:D04
+    -> T4EOptions
++ [{has_file("D04"):我先把这个工作安排和结算说明放一起看。|把结算说明也发我吧，我想把工作安排和结算规则放一起看。} # choice:file]
+    {not has_file("D04"):
+        行，结算说明发你，你两份对着看。
+        # file:D04
+    }
     -> desk
 
 === T4F ===
 ~ offeredA3 = true
-我看明白了，这不是晚发，是没满七天就干脆不算。估计就是怕人干两天跑了，带教也白忙。
+这张表确实不是延后发，是没满七天就不进应付。当初定这条，是怕人来两天就走，组里带教的时间白花了。
 该交接的我一件不少，但干过的五天不能当没干。你们要核的是我来了几天，不是这几天的工资值不值得给。 # player
 我把这两段给结算组看了，他们同意删掉七天这条，从上班第一天起算。出勤还是孟乔核，工资标准不变。
 -> T4FOptions
@@ -625,7 +668,7 @@ VAR offeredA6 = false
     -> T4J
 + [先把完整指引给我，我想核时间。 # choice:file]
     -> T4H
-+ [我先回去看，暂时不提出对照。 # choice:later]
++ [我先回去把文件核一遍，回头再说。 # choice:later]
     -> desk
 
 === T4J ===
@@ -714,7 +757,7 @@ VAR offeredA6 = false
 保障肯定有。前面先按这个方案，后面再跟着正式员工统一办。
 + [你说的前面「有保障」，是发四百，还是办理单位参保？ # choice:file]
     -> D07_T5C
-+ [既然你说和之前谈的一样，面试说的参保起点没变吧？ # choice:promise]
++ [那按你说的这个安排，面试时答应的「从报到起参保」没变吧？ # choice:promise]
     -> T5E
 + [我先看看正文和面试记录，再问。 # choice:later]
     -> desk
@@ -739,13 +782,16 @@ VAR offeredA6 = false
 
 === T5D ===
 不是工资涨四百，这是这个阶段方案里的补助。改回单位参保，这四百就取消，你自己该交的部分也会列出来。
+-> T5DOptions
+
+=== T5DOptions ===
 + [明白。我仍然要确认报到起参保这一点有没有变。 # choice:promise]
     -> T5E
 + [固定七千六我认。先看看选择单从哪天开始交。 # choice:file]
     -> D07_T5C
 + [我还想要四百作为额外福利，这个能另外申请吗？ # choice:extra]
     目前这份岗位预算没有额外四百。参保是另一件事，不能拿这个问题抵掉。
-    -> T5D
+    -> T5DOptions
 
 === T5E ===
 {has_proof("P5"):
@@ -764,6 +810,7 @@ VAR offeredA6 = false
 
 === T5resume ===
 {offeredA5:
+    还是刚才说的：从实际上班起依法参保，删掉三个月不补报和四百补助，固定七千六不动。按这个改吗？ # speaker:zheng
     -> T5FOptions
 }
 -> T5F
@@ -794,7 +841,7 @@ VAR offeredA6 = false
 === T6A ===
 正文这条说离场后还有业务回避。是不能把公司资料带走，还是连下一份工作也有限制？ # player
 主要是怕项目资料外流。大家都签，你好好做事、不往外发东西，一般也没什么事。
-+ [把完整附件给我，包括离职后的限制和违约金那几段。 # choice:file]
++ [把完整附件给我吧，我想看看离职后到底限制什么、怎么约定责任。 # choice:file]
     -> D08_T6B
 + [假设我不带任何资料，只去另一家公司做公开内容，是否也要你们同意？ # choice:next-job]
     -> T6C
@@ -832,11 +879,14 @@ VAR offeredA6 = false
 === T6D ===
 你这个岗位只碰公开资料，报价和后台都不开，相关会议也不用参加。我都写进权限确认了。 # speaker:meng
 附件是统一发的。你这个岗位该不该受限制，我让负责人再看一眼。
+-> T6DOptions
+
+=== T6DOptions ===
 + [那就请确认，我到底符合名单里的哪项条件。 # choice:promise]
     -> T6E
 + [以后换了岗位、接触了新资料，也永远不可能有相关义务吧？ # choice:future]
     以后加什么活再具体说。这张表只管你现在这个岗位。 # speaker:meng
-    -> T6D
+    -> T6DOptions
 + [权限确认我保存，回头再看附件。 # choice:later]
     -> desk
 
@@ -853,13 +903,14 @@ VAR offeredA6 = false
 你现在确实碰不到报价和后台。可孟乔刚把你带熟，你转身去了同行，我们还不得重新带一个？ # speaker:zheng
 + [怕重新带人我理解，但这份文件说的是保密信息。请按我实际做的工作取消限制，该保密的我照样保密。 # choice:remove]
     -> T6G
-+ [那改成一年、五万就行？我适不适合进名单，反而不重要了？ # choice:less]
++ [要是把两年缩成一年、十万违约金降一半，是不是就不用卡这么死？ # choice:less]
     -> T6H
 + [我还想把保密范围问清。公开稿件是不是也都算公司秘密？ # choice:secret]
     -> T6I
 
 === T6resume ===
 {offeredA6:
+    还是刚才说的：这个岗位的竞业名单、任职审批和十万违约金一起撤，日常保密照旧。按这个改吗？ # speaker:zheng
     -> T6GOptions
 }
 -> T6F
@@ -896,11 +947,14 @@ VAR offeredA6 = false
 
 === T6I ===
 已经公开的东西，不会因为你处理过就变成秘密。但账号不能借人，个人信息不能带走，这些没得商量。 # speaker:zheng
+-> T6IOptions
+
+=== T6IOptions ===
 + [这些我认。我要删的是这个岗位的任职限制和违约金。 # choice:remove]
     -> T6G
 + [那公开作品的链接和工作原文件，也得分开看授权？ # choice:portfolio]
     对。公开不等于版权归你，原文件和署名另说。你负责哪部分，孟乔可以证明。 # speaker:zheng
-    -> T6I
+    -> T6IOptions
 + [我再看看附件，暂时不确认。 # choice:later]
     -> desk
 
@@ -919,6 +973,9 @@ VAR offeredA6 = false
 === T7A ===
 常驻地点写的是这里。客户多了，会不会让我长期去外地驻场？ # player
 这个岗位就在本市。长期换地方得再跟你书面谈；临时在本市跑一趟，会提前说去哪儿、做什么。
+-> T7AOptions
+
+=== T7AOptions ===
 + [我不接受长期变地点，就不能拿这一条当成我提前同意了？ # choice:consent]
     对，这条不等于你以后去哪儿都已经同意了。
     -> desk
@@ -933,9 +990,9 @@ VAR offeredA6 = false
     会给。离场指引也写了，可以发到你个人邮箱。
     # file:D09
     -> desk
-+ [那设备本身可以不还，反正没押金？ # choice:keep]
-    没收押金，可也没说电脑送你呀。该还的还得按清单还。
-    -> T7A
++ [不收押金，离场时也得按原样把电脑交还？ # choice:keep]
+    对，不收押金不等于送给你，该还的还得按清单交还；正常使用磨损不算损坏。
+    -> T7AOptions
 + [这条清楚了。 # choice:later]
     -> desk
 
@@ -962,9 +1019,15 @@ VAR offeredA6 = false
     -> T8D
 
 === T8B ===
-登记、结算、分工、保障、保密、离场指引都在。你慢慢看，改过的发最新版，原版也留着给你对。
-# signing:request
-文件总算齐了。看没看懂是另一回事，哪里别扭就接着问。 # thought
+{has_file("D03") && has_file("D04") && has_file("D05") && has_file("D07") && has_file("D08") && has_file("D09"):
+    签署目录里的六份附件前面都已经发你了，改过的都在最新版里，我帮你切回目录核对一下。
+    # signing:request
+    附件都在手上了，再按目录逐份看清楚就行。 # thought
+- else:
+    登记、结算、分工、保障、保密、离场指引都在。你慢慢看，改过的发最新版，原版也留着给你对。
+    # signing:request
+    文件总算齐了。看没看懂是另一回事，哪里别扭就接着问。 # thought
+}
 -> desk
 
 === D09_T8C ===
@@ -976,7 +1039,10 @@ VAR offeredA6 = false
 + [主管给的收据包含我自己的出勤日期吗？ # choice:receipt]
     有你自己的那份，可以发个人邮箱。
     -> desk
-+ [结算说明也给我，我想看看销号之后怎么申请。 # choice:settlement]
++ [{has_file("D04"):我再对照一下结算说明，看看销号之后怎么申请。|结算说明也给我，我想看看销号之后怎么申请。} # choice:settlement]
+    {not has_file("D04"):
+        结算说明发你了，申报条件和流程都在里面。
+    }
     # request:D04
     {has_amendment("A4"):
         账号照关，工资改用个人邮箱申请。这两份新版都得留好。 # thought
@@ -1020,7 +1086,7 @@ VAR offeredA6 = false
 -> END
 
 === p1roles ===
-分工是写清楚了。可我问的是没钱的时候谁来付。
+分工归分工，这段只写了两家公司各自经办哪块，没说没拨款时会怎样。
 谁干什么跟谁来垫钱，根本是两回事。我找错句子了。 # thought
 -> END
 
@@ -1045,19 +1111,24 @@ VAR offeredA6 = false
 -> desk
 
 === p2step1 ===
-说着是让我先熟悉工作，怎么合同里就变成了先做三个月「实践」，期满才正式录用？ # thought
+说着是让我先熟悉工作，怎么合同里却写成先做三个月「实践」，期满才正式录用？ # thought
 -> END
 
 === p2step2 ===
-我来面试的是全职，他们也问过我毕业没有。怎么现在成了实践人员？ # thought
+这一处先记着。光靠单句还说不透——他们知道我已毕业、来找全职，又让我照正式岗位干活，两头得对上。 # thought
 -> END
 
 === p2step3 ===
-她说先熟悉工作。那我到岗之后，是跟着学，还是有一份活要自己交？ # thought
+还有一块拼图没摆出来：纸上的「实践」、我实际的求职身份、还有入组要干的活，哪一头还没对上？ # thought
 -> END
 
 === p2step4 ===
-要是从报到那天起就得按组里的安排干活，那这三个月到底跟正式上班差在哪儿？ # thought
+如果手里这几句已经把身份和实际工作说透了，就够跟她掰扯了；还有想补的也能一起摆上去。 # thought
+-> END
+
+=== p2contract ===
+你毕业了、进组有任务，这些我没否认。可你还没拿出合同里写三个月实践怎么算的那段。
+光说我是全职、要干活还不够，得把正文里「先做三个月实践、期满才办劳动合同」那句一起摆出来。 # thought
 -> END
 
 === p2wrong ===
@@ -1171,11 +1242,11 @@ VAR offeredA6 = false
 -> desk
 
 === p5step1 ===
-她面试时说从报到开始参保。这个「晚点办」，晚的是手续，还是参保的起点？ # thought
+她说跟面试是一回事，只是晚点办。那纸上到底写没写把前面这段补上？ # thought
 -> END
 
 === p5step2 ===
-我在前面这段时间也照常上班。她说中间不会少，纸上能看出来吗？ # thought
+这一处记下了。把她面试答应的起点和单子上实际写的办理方式放在一起看，差别就更清楚了。 # thought
 -> END
 
 === p5wrong ===
@@ -1184,7 +1255,7 @@ VAR offeredA6 = false
 -> END
 
 === p5bonus ===
-有四百补助，不代表社保也交了。
+有四百补助这一项，还说明不了哪个月交不交、补不补。
 钱和社保还是被我混在一起了。得看从哪天开始、前面补不补。 # thought
 -> END
 
@@ -1223,15 +1294,15 @@ VAR offeredA6 = false
 -> desk
 
 === p6step1 ===
-他这么肯定我在名单里。这个岗位算进去，到底是因为我平时会接触什么？ # thought
+他这么肯定我在名单里。这名单到底按什么划的，我平时又会碰到哪些资料？ # thought
 -> END
 
 === p6step2 ===
-我去的是内容组，又不是去管客户生意。日常做的那些活，真符合他说的范围吗？ # thought
+单看这一段还不够服众。名单的适用标准、我实际开的权限、还有把我列进名单那句，得对到同一件事上。 # thought
 -> END
 
 === p6step3 ===
-他说我就在名单里。以后换工作还得来找他，这事不能光听他说「对得上」。 # thought
+名单标准、实际权限、还有硬把我放进名单的条款——这几处合在一起，他刚说那句「对得上」就站不住了。 # thought
 -> END
 
 === p6wrong ===
@@ -1240,8 +1311,13 @@ VAR offeredA6 = false
 -> END
 
 === p6role ===
-岗位叫什么、工资多少，跟你能看什么资料是两回事。 # speaker:zheng
-对，名头说明不了权限。我得找他给我安排的实际工作和资料范围。 # thought
+正文只概写了岗位做什么，后面还写着具体资料权限报到前确认。光靠这条说明不了你碰不到其他资料。 # speaker:zheng
+确实，正文只写了个大概，没写死权限边界。我得拿孟乔给我的那份权限确认来对。 # thought
+-> END
+
+=== p6pay ===
+工资多少跟你能接触什么资料是两回事，这说明不了名单适不适用。 # speaker:zheng
+工资高低确实证明不了权限范围。我得找实际工作和资料权限的书面确认。 # thought
 -> END
 
 === p6fine ===
@@ -1260,11 +1336,15 @@ VAR offeredA6 = false
 -> END
 
 === p6right ===
-附件说，是否进名单要看有没有接触未公开报价、投放和经营数据，普通公开内容岗位不算。可孟乔给我的岗位安排里，看不出我会接触这些信息。后面却把这批人一股脑列进名单，连以后去做什么都不管。该保密的我会照做，能不能把这个岗位的任职限制删掉？ # player
+附件写明，进名单要看是否接触未公开报价、投放和经营数据，普通公开内容岗位不算。可孟乔给我的《岗位资料权限确认》白纸黑字写着，我只处理公开资料，不配置报价、后台和经营数据权限。后面却把这批人统一列进名单，连下家做什么岗位都不区分。该保密的我会照做，请把这个岗位的任职限制删掉。 # player
 -> T6F
 
 === p6spoken ===
-附件写明，整理公开内容的普通岗位不在名单里。孟乔给我的安排也写着，我做的是公开资料。可你刚才又说我就在名单里。该保密的我照做，但下一份工作去哪儿，不该被这张名单管着。 # player
+附件写明，整理公开内容的普通岗位不在名单里。孟乔给我的《岗位资料权限确认》也明确写了，我只处理公开资料、不接触未公开计划。可你刚才却说我就在名单里。该保密的我照做，但下一份工作去哪儿，不该被这张名单管着。 # player
+-> T6F
+
+=== p6spoken_access ===
+附件写明，进名单的依据是日常接触客户报价、投放计划、经营数据或技术资料。可孟乔给我的《岗位资料权限确认》明确写着，本岗位不配置这些权限，也不共享账号。你刚才却说我就在适用范围里。该保密的我照做，但这个岗位不该被这张名单管着。 # player
 -> T6F
 
 === applyA6 ===
@@ -1292,16 +1372,16 @@ VAR offeredA6 = false
 === invite_meng ===
 {not mengJoined:
     ~ mengJoined = true
-    具体做什么，我让孟乔跟你说。以后就是她带你。
-    我在。你面试做的小样我看了。想问第一周做什么，还是稿子怎么交？ # speaker:meng
+    这边业务和岗位上的事，我让内容组主管孟乔跟你说，以后就是她带你。
+    我在，你面试做的小样我看过了。刚才的问题我直接说。 # speaker:meng
 }
 ->->
 
 === invite_zheng ===
 {not zhengJoined:
     ~ zhengJoined = true
-    这项我改不了。我把郑衡拉进来，这边用人安排归他管，刚才说的我也转给他了。
-    我看到了。要改哪条直接说。岗位和七千六的预算不动。 # speaker:zheng
+    这件事得业务负责人确认。我把郑衡拉进来，刚才聊的几句也转给他了。
+    我看到了，这边用人安排归我管。 # speaker:zheng
 }
 ->->
 

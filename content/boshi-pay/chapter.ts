@@ -3,7 +3,7 @@ import { campusCard } from "../campus-card.js";
 
 export const boshi: Chapter = {
   "id": "boshi-pay",
-  "revision": 3,
+  "revision": 4,
   "title": "泊石展务",
   "setting": "岗位：展务执行助理",
   "contact": {
@@ -424,6 +424,11 @@ export const boshi: Chapter = {
       },
       {
         "go": "salary"
+      }
+    ],
+    "fixedOfferBlocked": [
+      {
+        "go": "fixedOfferOptions"
       }
     ],
     "weekendBlocked": [

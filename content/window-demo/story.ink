@@ -25,7 +25,7 @@ EXTERNAL in_game()
 -> END
 
 === window_thought ===
-我看到的跟她说的不一样，先找出看房时记下的那一条。 # thought
+她说窗框和墙面没有水渍，可我刚才在窗边明明看到不对劲的地方。 # thought
 -> END
 
 === window_offer ===

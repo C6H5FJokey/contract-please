@@ -3,6 +3,8 @@
 
 EXTERNAL has_file(id)
 EXTERNAL has_clue(id)
+EXTERNAL has_amendment(id)
+EXTERNAL has_proof(id)
 EXTERNAL in_game()
 
 -> opening
@@ -47,14 +49,15 @@ EXTERNAL in_game()
 
 === copies ===
 正文和薪酬确认单要一起签。排班以后还会变，不放进签署包。签完这两份你都能下载。
-+ [那先把确认单也发我吧。我想签前把两份一起看。 # choice:files]
++ [{has_file("payroll"):确认单我刚看过了，帮我再核一下最新版本吧。|那先把确认单也发我吧。我想签前把两份一起看。} # choice:files]
     -> copyPayroll
 + [好，签完我会把两份一起存下来。 # choice:done]
     -> desk
 
 === copyPayroll ===
 {has_file("payroll"):
-确认单就在上面。后面要是改过，以最新那版为准。
+确认单就在上面，你随时能切过去看。后面要是改过，以最新那版为准。
+# locate:payroll
 - else:
 可以，薪酬组给我的就是这份。你拿正文对着看。
 # file:payroll
@@ -62,13 +65,23 @@ EXTERNAL in_game()
 -> desk
 
 === salary ===
+{has_amendment("weekend"):
+固定工资还是按薪酬确认单上写的来，发薪日也在正文里。你对哪一笔还有疑问？
++ [{has_file("payroll"):确认单上固定那栏写的是六千八，我想核一下为什么不是八千。|工资条上，固定工资那一栏会填多少？我想核一下明细。} # choice:lines]
+    -> payroll
++ [面试那天说的是正常出勤固定八千。现在周六另结了，固定项还是八千吗？ # choice:confirm]
+    -> fixedWindow
++ [我先回去把确认单和面试记录再核一遍。 # choice:later]
+    -> desk
+- else:
 八千是运营批下来的报价，几号发也写在正文里。你具体想问哪一笔？
 + [工资条上，固定工资那一栏会填多少？我想核一下明细。 # choice:lines]
     -> payroll
 + [面试那天说的是正常出勤固定八千。今天发来的也是这个意思？ # choice:confirm]
     -> fixedWindow
-+ [如果项目改期，一个周六都没排到我，到账会少吗？ # choice:noShift]
++ [{has_file("payroll"):如果项目改期，一个周六都没排到我，到账会少吗？|正文还提了项目津贴。如果当月没排到额外项目，到账会少吗？} # choice:noShift]
     -> conditional
+}
 
 === conditional ===
 那得看当月怎么排。班还没排出来，我也没法凭空给你算。
@@ -81,8 +94,13 @@ EXTERNAL in_game()
     -> earlyRoster
 
 === earlyRoster ===
+{has_file("roster"):
+拟排班就在前面发你的那份里。日期还可能跟着场馆调整，先别照着定死别的安排。
+# locate:roster
+- else:
 运营的拟排班可以发你。先别照着日期安排别的事，场馆那边还可能改。
 # file:roster
+}
 + [看到了。现在能把工资拆分发我吗？我想把排班和固定工资分开看。 # choice:lines]
     -> payroll
 + [这两场先按要到场算。固定八千跟这两场无关，对吧？ # choice:confirm]
@@ -128,7 +146,7 @@ EXTERNAL in_game()
 -> END
 
 === fixedWindow_step_2 ===
-面试时她把这个数说得挺肯定。我记得她说的也是固定工资。 # thought
+这一处记下了。同样是正常出勤，两边写的固定工资到底对不对得上？ # thought
 -> END
 
 === fixedWindow_right_1 ===
@@ -150,9 +168,16 @@ EXTERNAL in_game()
 我先把这句话记下来。原文还没找齐，现在争也说不清。 # thought
 -> END
 
+=== fixedResume ===
+还是刚才申请下来的方案：税前固定七千四，正文和确认单一起改。八千固定我这边确实批不下来。
+-> fixedOfferOptions
+
 === fixedOffer ===
 ……看到了。「固定」那两个字确实是我打的，不能说你听错了。
 我拿着聊天记录去申请了。税前固定七千四，可以写进正文。八千固定，我这边确实批不下来。
+-> fixedOfferOptions
+
+=== fixedOfferOptions ===
 + [七千四可以。正文和薪酬确认单的固定项一起改，别留两个数。 # choice:accept]
     -> fixedApply
 + [还有没有可能按面试的八千报一次？就按固定这一项报。 # choice:counter]
@@ -165,9 +190,14 @@ EXTERNAL in_game()
 + [那就把七千四写进正文，确认单也改成一样的。 # choice:accept]
     -> fixedApply
 + [非八千不谈。没有这个数，别再发别的条件。 # choice:insist]
-    -> fixedBlocked
+    -> fixedOfferBlocked
 + [先别改。我想先把别的条款核一遍。 # choice:later]
     -> desk
+
+=== fixedOfferBlocked ===
+那八千这个数我真给不了。你要是还愿意按七千四谈，我们随时继续。
+# deadlock:fixedOfferBlocked
+-> END
 
 === fixedApply ===
 两份都改好了，固定七千四。你看一下那一栏。
@@ -183,9 +213,9 @@ EXTERNAL in_game()
 周六看展期安排。新人一般一个月两场，运营会直接排。
 + [能看一下拟排班吗？我想知道哪两天、是不是必须到场。 # choice:roster]
     -> roster
-+ [假设场馆改期，我只去了一次。那一次的工时是单独结的吧？ # choice:one]
-    -> weekendWindow
-+ [排几次先不急。薪酬组拿哪份文件算周六的钱？ # choice:lines]
++ [{has_file("payroll"):确认单上写着做满两次才发津贴。要是只去了一次，那一次还单独结吗？|{has_file("roster"):排班上写了可能改期。要是当月只去了一次，那一次怎么算钱？|如果当月只排到我一次周六，那一次怎么算钱？}} # choice:one]
+    -> weekendCheck
++ [{has_file("payroll"):薪酬确认单我拿到了，我想核一下周六的结算条件。|周六出勤的钱具体按哪份文件算？} # choice:lines]
     -> weekendPay
 
 === roster ===
@@ -195,9 +225,9 @@ EXTERNAL in_game()
 运营的排班发你。这两个周六都缺人，排到了就得到。日期有变会再通知。
 # file:roster
 }
-+ [排班上写了可能改期。第二场取消的话，第一场的报酬还照结吗？ # choice:one]
-    -> weekendWindow
-+ [我知道要去现场了。负责算钱的人按什么文件结？ # choice:lines]
++ [{has_file("payroll"):排班上写了可能改期，确认单又写两次才发。第二场取消的话，第一场的报酬还照结吗？|排班上写了可能改期。要是第二场取消了，第一场的钱怎么算？} # choice:one]
+    -> weekendCheck
++ [{has_file("payroll"):我知道要去现场了。我想核一下薪酬确认单上关于周六的条件。|我知道要去现场了。负责算钱的人按什么文件结？} # choice:lines]
     -> weekendPay
 + [周六的轮值能取消吗？这两天对我来说也是时间。 # choice:cancel]
     -> weekendHard
@@ -205,30 +235,39 @@ EXTERNAL in_game()
 === weekendPay ===
 {has_file("payroll"):
 薪酬组就照发你的确认单算。你想问哪种情况？
-- else:
-按确认单算。排班临时变很正常，这张单是统一交给薪酬组的。
-# file:payroll
-}
-+ [如果第二场没排到我，第一场还是按出勤单独结？ # choice:one]
++ [确认单写的是做满两次才发。如果第二场没排到我，第一场还按出勤单独结吗？ # choice:one]
     -> weekendWindow
 + [先看看排班。我得知道这个『两次』是不是我自己能决定。 # choice:roster]
     -> roster
 + [我先把面试时说的结法找出来。 # choice:later]
     -> desk
+- else:
+按薪酬组那张《项目岗薪酬确认单》算。排班归运营，钱的细则归薪酬组，你等会儿看「劳动报酬」或「文本与附件」那条时，我把单子发你一起核。
+排班和算钱分在两份文件里。得先拿到那张确认单，才能知道周六到底怎么结。 # thought
+-> desk
+}
 
 === weekendHard ===
 两个周六的场地都订了，我手里也真没人。轮值我改不了，钱怎么算可以谈。
-+ [那先不动排班。只去一次时，那一次会单独结吗？ # choice:one]
-    -> weekendWindow
++ [{has_file("payroll"):那先不动排班。确认单写两次才发，只去一次时那一次会单独结吗？|那先不动排班。如果只去一次，那一次的钱怎么算？} # choice:one]
+    -> weekendCheck
 + [不取消轮值就不谈。你现在给我一句周六不用去。 # choice:insist]
     -> weekendBlocked
-+ [那先把给薪酬组的结算单发我，我回头再看排班。 # choice:lines]
++ [{has_file("payroll"):好，那我们按薪酬确认单核一下周六的结算条件。|那负责算钱的结算单在哪儿看？我回头和排班对照一下。} # choice:lines]
     -> weekendPay
 
 === weekendBlocked ===
 我不能替运营点头。如果你只接受取消轮值，那这条只能先放下。
 # deadlock:weekendBlocked
 -> END
+
+=== weekendCheck ===
+{has_file("payroll"):
+    -> weekendWindow
+}
+放心，面试时说过的，按实际出勤算，去一场就给一场的钱。具体算钱的细则归薪酬组管，正文「劳动报酬」那边写了。
+她说去一场就给一场。可排班只写了哪天要到场，到底怎么发钱，得去看看报酬那边提到的确认单。 # thought
+-> desk
 
 === weekendWindow ===
 按实际出勤算，去一场就给一场的钱。确认单写两场，是按平时排班来的，跟我面试说的另算是一回事。
@@ -255,22 +294,38 @@ EXTERNAL in_game()
 
 === weekendWindow_mistake_card ===
 这是……饭卡？工资还是打银行卡的。你刚才问的是周六只去一场怎么算吧？
+递错卡了，这跟周六怎么算钱没关系。 # thought
 -> END
 
 === weekendWindow_wrong ===
 这句还是没说明，只去一场到底给不给。
+{has_file("payroll"):
 对，它没把「两次才发」写死。我再看看确认单上的条件。 # thought
+- else:
+单凭这句还反驳不了她。我手里还没看到结算条件，得先要薪酬组那张单子。 # thought
+}
 -> END
 
 === weekendWindow_defer ===
-行，我先看看排班和结算单，再回你。 # player
+{has_file("payroll"):
+行，我先对照一下确认单，再回你。 # player
+- else:
+行，我先把排班和确认单看清楚，再回你。 # player
+}
 可以，想看哪份跟我说。
 先不跟她绕。看看薪酬组那张单到底怎么写。 # thought
 -> END
 
+=== weekendResume ===
+还是刚才说的改法：删掉两次轮值的门槛，周六超出正常工时的部分按现场记录另算。你看按这个改吗？
+-> weekendOfferOptions
+
 === weekendOffer ===
 对，这行确实是两次才发。只去一场，薪酬组照这张单就不会给。
 这样，我把两次的门槛删掉。周六超出正常工时的部分，按现场记录另算。排班还得听运营的，这个我免不掉。
+-> weekendOfferOptions
+
+=== weekendOfferOptions ===
 + [可以。正文和确认单都写按实际工时另结，别再写必须做满两次。 # choice:accept]
     -> weekendApply
 + [谁记实际工时？我不想到了发工资才知道那天没记上。 # choice:check]
@@ -308,6 +363,7 @@ EXTERNAL in_game()
 === recordsApply ===
 加上了。结算前，运营会把你自己的明细发你；有漏记先找现场主管。两份文件都改了。
 # amend:timeRecords
+工时明细结算前就能核对，这下算钱也有凭有据了。 # thought
 -> desk
 
 === recordsConfirmed ===
@@ -343,7 +399,15 @@ EXTERNAL in_game()
 -> role
 
 === ask_hours ===
-工作时间这条我想问一下。正文说标准工时，后面又写布撤展轮值，这个实际怎么排？ # player
+{has_proof("weekendWindow"):
+    周六按实际工时另结的改法，我想再确认一下。 # player
+    -> weekendResume
+}
+{has_file("payroll"):
+    工作时间这条我想核一下。薪酬确认单里提到了周六布撤展，这个轮值实际怎么排？ # player
+- else:
+    工作时间这条我想问一下。正文说标准工时，后面又写布撤展轮值，这个实际怎么排？ # player
+}
 -> weekend
 
 === ask_hours_1 ===
@@ -355,7 +419,15 @@ EXTERNAL in_game()
 -> reviewHours
 
 === ask_salary ===
-劳动报酬这条，我想把合同上的八千问清楚再签。 # player
+{has_proof("fixedWindow"):
+    固定工资刚才谈的七千四，我想再确认一下。 # player
+    -> fixedResume
+}
+{has_amendment("weekend"):
+    劳动报酬这条我想再问一下。周六现在另结了，正常出勤的固定工资具体按哪个数算？ # player
+- else:
+    劳动报酬这条，我想把合同上的八千问清楚再签。 # player
+}
 -> salary
 
 === ask_salary_1 ===
@@ -408,6 +480,12 @@ EXTERNAL in_game()
 ~ return false
 
 === function has_clue(id) ===
+~ return false
+
+=== function has_amendment(id) ===
+~ return false
+
+=== function has_proof(id) ===
 ~ return false
 
 === function in_game() ===

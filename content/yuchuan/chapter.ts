@@ -3,7 +3,7 @@ import { campusCard } from "../campus-card.js";
 
 export const yuchuan: Chapter = {
   "id": "yuchuan",
-  "revision": 2,
+  "revision": 3,
   "title": "与川数字",
   "setting": "岗位：内容运营助理",
   "contact": {
@@ -809,6 +809,43 @@ export const yuchuan: Chapter = {
           "lines": [
             "D00.03b"
           ],
+          "excludes": ["D06.02", "D01.05"],
+          "partial": true
+        },
+        {
+          "go": "p2contract",
+          "lines": [
+            "D03.01",
+            "D06.02"
+          ],
+          "excludes": ["D00.02"],
+          "partial": true
+        },
+        {
+          "go": "p2contract",
+          "lines": [
+            "D03.01",
+            "D01.05"
+          ],
+          "excludes": ["D00.02"],
+          "partial": true
+        },
+        {
+          "go": "p2contract",
+          "lines": [
+            "D01.01",
+            "D06.02"
+          ],
+          "excludes": ["D00.02"],
+          "partial": true
+        },
+        {
+          "go": "p2contract",
+          "lines": [
+            "D01.01",
+            "D01.05"
+          ],
+          "excludes": ["D00.02"],
           "partial": true
         },
         {
@@ -832,6 +869,7 @@ export const yuchuan: Chapter = {
           "lines": [
             "D06.02"
           ],
+          "excludes": ["D03.01", "D01.01"],
           "partial": true
         },
         {
@@ -839,6 +877,7 @@ export const yuchuan: Chapter = {
           "lines": [
             "D01.05"
           ],
+          "excludes": ["D03.01", "D01.01"],
           "partial": true
         }
       ],
@@ -937,6 +976,7 @@ export const yuchuan: Chapter = {
           "lines": [
             "D04.02"
           ],
+          "unlessAmended": "A3",
           "partial": true
         },
         {
@@ -1055,6 +1095,13 @@ export const yuchuan: Chapter = {
             "D08.02",
             "D10.01"
           ]
+        },
+        {
+          "go": "p6spoken_access",
+          "lines": [
+            "D08.02",
+            "D10.02"
+          ]
         }
 
       ],
@@ -1090,7 +1137,7 @@ export const yuchuan: Chapter = {
           "partial": true
         },
         {
-          "go": "p6role",
+          "go": "p6pay",
           "lines": [
             "D00.04a"
           ],

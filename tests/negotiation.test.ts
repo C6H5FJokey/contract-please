@@ -249,7 +249,7 @@ test("each confirmation reveals the next thought without grading, and the first 
   assert.ok(first);
   assert.equal(first.length, 1);
   assert.equal(first[0].kind, "thought");
-  assert.match(first[0].text, /^（面试时.*固定工资。）$/);
+  assert.match(first[0].text, /^（这一处记下了.*固定工资.*）$/);
   assert.equal(game.view().stats.submissions, 0);
   assert.equal(game.view().patience, 5);
   game = openNegotiation(boshi, story, game.save());
@@ -328,6 +328,8 @@ test("only a written amendment recovers one point and it updates both files", ()
 
 test("a single quote can directly rebut the latest statement; a roster is not a settlement rule", () => {
   const game = start();
+  openTopic(game, "copy");
+  choose(game, "files");
   openTopic(game, "hours");
   choose(game, "roster", "lines", "roster", "one");
   assert.ok(latest(game, "roster"));
@@ -358,6 +360,8 @@ test("the campus card is available from the start and follows the normal proof r
   const game = start();
   assert.equal(latest(game, "campusCard")?.name, "校园一卡通");
 
+  openTopic(game, "copy");
+  choose(game, "files");
   openTopic(game, "hours");
   choose(game, "one");
   const submission = present(game, [ref("campusCard", "card")]);
@@ -398,8 +402,10 @@ test("changing the order of the negotiations produces the same final contract an
   choose(fixedFirst, "accept");
 
   const weekendFirst = start();
+  openTopic(weekendFirst, "copy");
+  choose(weekendFirst, "files");
   openTopic(weekendFirst, "hours");
-  choose(weekendFirst, "lines", "one");
+  choose(weekendFirst, "one");
   present(weekendFirst, weekendLine());
   choose(weekendFirst, "accept");
   openTopic(weekendFirst, "salary");
@@ -413,8 +419,10 @@ test("changing the order of the negotiations produces the same final contract an
 
 test("reopening an amended topic can produce a second revision without replaying the original dispute", () => {
   const game = start();
+  openTopic(game, "copy");
+  choose(game, "files");
   openTopic(game, "hours");
-  choose(game, "lines", "one");
+  choose(game, "one");
   for (let attempt = 0; attempt < 2; attempt++) {
     assert.equal(present(game, [ref("interview", "extra")]).accepted, false);
     choose(game, "one");
@@ -617,4 +625,139 @@ test("the standalone Ink preview can enter any of Boshi's six topics without gam
     while (preview.canContinue) preview.Continue();
     assert.ok(preview.currentChoices.length);
   }
+});
+
+test("Boshi retains proved offers across pauses and keeps the 7400 counteroffer after a final deadlock", () => {
+  const game = start();
+  openTopic(game, "salary");
+  choose(game, "lines", "confirm");
+  assert.ok(present(game, fixedPair).accepted);
+  choose(game, "later");
+  assert.equal(game.view().review.choosing, true);
+
+  const resumed = openTopic(game, "salary");
+  assert.match(eventText(resumed[1]), /七千四/);
+  choose(game, "counter", "insist");
+  assert.equal(game.view().patience, 4);
+  assert.equal(game.view().stats.deadlocks, 1);
+  assert.ok(game.view().choices.some(choice => choice.id === "accept"));
+  choose(game, "accept");
+  assert.deepEqual(game.view().amendments, ["fixed"]);
+  assert.equal(game.view().patience, 5);
+
+  openTopic(game, "hours");
+  choose(game, "one");
+  assert.ok(present(game, weekendLine(2)).accepted);
+  choose(game, "later");
+  const resumedHours = openTopic(game, "hours");
+  assert.match(eventText(resumedHours[1]), /删掉两次轮值的门槛/);
+  choose(game, "accept");
+  assert.deepEqual(game.view().amendments, ["fixed", "weekend"]);
+});
+
+test("Boshi hours topic does not spoil or open weekend proof before the payroll sheet is obtained elsewhere", () => {
+  const game = start();
+  openTopic(game, "hours");
+  choose(game, "roster");
+  assert.ok(latest(game, "roster"));
+  assert.equal(latest(game, "payroll"), undefined);
+
+  const beforePayroll = game.act({ type: "choose", id: "one" })!;
+  assert.equal(game.view().proof, null);
+  assert.equal(game.view().review.choosing, true);
+  assert.doesNotMatch(eventText(beforePayroll.find(event => event.kind === "message" && event.who === "contact")), /确认单写两场/);
+  assert.match(eventText(beforePayroll.find(event => event.kind === "thought")), /确认单/);
+
+  openTopic(game, "hours");
+  choose(game, "lines");
+  assert.equal(latest(game, "payroll"), undefined);
+  assert.equal(game.view().review.choosing, true);
+
+  openTopic(game, "salary");
+  choose(game, "lines");
+  assert.ok(latest(game, "payroll"));
+  game.act({ type: "endTopic" });
+
+  openTopic(game, "hours");
+  choose(game, "one");
+  assert.ok(game.view().proof);
+  assert.ok(present(game, weekendLine()).accepted);
+});
+
+test("Yuchuan accepts D08.02 + D10.02 in P6 and keeps mistake feedback aligned with speaker perspective and state", () => {
+  const p6Game = startSecond();
+  openTopic(p6Game, "06");
+  choose(p6Game, "file", "access", "promise");
+  const p6 = citeCurrent(p6Game, "D08.02", "D10.02");
+  assert.equal(p6.accepted, true);
+  assert.match(eventText(p6Game.view().events.find(event => event.id === p6.id + 1)), /岗位资料权限确认.*不配置这些权限/);
+  choose(p6Game, "remove", "later");
+  const resumedP6 = openTopic(p6Game, "06");
+  assert.equal(resumedP6.filter(event => event.kind === "message" && event.who === "contact").length, 1);
+  choose(p6Game, "accept");
+
+  const feedbackGame = startSecond();
+  openTopic(feedbackGame, "01");
+  choose(feedbackGame, "pay", "promise");
+  const p1Wrong = feedbackGame.act({ type: "cite", ref: ref("D00", "01") })!;
+  assert.match(eventText(p1Wrong.find(event => event.kind === "message" && event.who === "contact")), /分工归分工/);
+  assert.doesNotMatch(eventText(p1Wrong.find(event => event.kind === "message" && event.who === "contact")), /可我问的是/);
+  assert.ok(feedbackGame.act({ type: "endTopic" }));
+
+  openTopic(feedbackGame, "05");
+  choose(feedbackGame, "file", "promise");
+  feedbackGame.act({ type: "cite", ref: ref("D07", "01") });
+  const p5Wrong = feedbackGame.act({ type: "submitProof" })!;
+  assert.match(eventText(p5Wrong.find(event => event.kind === "message" && event.who === "contact")), /还说明不了/);
+  assert.doesNotMatch(eventText(p5Wrong.find(event => event.kind === "message" && event.who === "contact")), /不代表社保也交了/);
+  feedbackGame.act({ type: "endTopic" });
+
+  openTopic(feedbackGame, "02");
+  choose(feedbackGame, "form", "work", "probation");
+  feedbackGame.act({ type: "cite", ref: ref("D03", "01") });
+  feedbackGame.act({ type: "cite", ref: ref("D06", "02") });
+  feedbackGame.act({ type: "cite", ref: ref("D03", "02") });
+  const p2Contract = feedbackGame.act({ type: "submitProof" })!;
+  assert.match(eventText(p2Contract.find(event => event.kind === "message" && event.who === "contact")), /合同里写三个月实践/);
+  feedbackGame.act({ type: "endTopic" });
+
+  openTopic(feedbackGame, "04");
+  choose(feedbackGame, "file", "promise");
+  citeCurrent(feedbackGame, "D04.02");
+  choose(feedbackGame, "accept");
+  openTopic(feedbackGame, "04");
+  choose(feedbackGame, "exit", "promise");
+  feedbackGame.act({ type: "cite", ref: ref("D04", "02", 2) });
+  const p4AfterA3 = feedbackGame.act({ type: "cite", ref: ref("D09", "01") })!;
+  assert.doesNotMatch(eventText(p4AfterA3.find(event => event.kind === "message" && event.who === "contact")), /七天那件事可以另谈/);
+});
+
+test("Yuchuan follow-up branches do not replay opening speeches or reference missing files", () => {
+  const game = startSecond();
+  openTopic(game, "01");
+  choose(game, "management");
+  const t1Personal = game.act({ type: "choose", id: "personal" })!;
+  assert.equal(t1Personal.filter(event => event.kind === "message" && event.who === "contact").length, 1);
+  assert.ok(game.view().choices.some(choice => choice.id === "file"));
+  game.act({ type: "endTopic" });
+
+  openTopic(game, "03");
+  choose(game, "schedule");
+  const t3Loop = game.act({ type: "choose", id: "attendance" })!;
+  assert.equal(t3Loop.filter(event => event.kind === "message" && event.who === "player").length, 1);
+  assert.equal(t3Loop.filter(event => event.kind === "message" && event.who === "contact").length, 1);
+  game.act({ type: "endTopic" });
+
+  openTopic(game, "07");
+  choose(game, "equipment");
+  const t7Loop = game.act({ type: "choose", id: "keep" })!;
+  assert.equal(t7Loop.filter(event => event.kind === "message" && event.who === "player").length, 1);
+  assert.equal(t7Loop.filter(event => event.kind === "message" && event.who === "contact").length, 1);
+  game.act({ type: "endTopic" });
+
+  openTopic(game, "04");
+  choose(game, "days", "work");
+  const t4Loop = game.act({ type: "choose", id: "records" })!;
+  assert.equal(t4Loop.filter(event => event.kind === "message" && event.who === "contact").length, 1);
+  assert.doesNotMatch(eventText(t4Loop.find(event => event.kind === "message" && event.who === "contact")), /还没来就想着走/);
 });
