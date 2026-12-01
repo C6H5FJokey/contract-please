@@ -22,6 +22,8 @@ if (entry && (entry.status === "demo" || chapterUnlocked(entry.chapter.id, compl
   const list = document.getElementById("chapter-list")!;
   const continueLink = document.querySelector<HTMLAnchorElement>("#lobby-continue")!;
   const continueLabel = document.getElementById("lobby-continue-label")!;
+  const cnIndex = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  const chapterLabel = (index: number) => `第${cnIndex[index] ?? String(index + 1)}章`;
   const cards = campaign.map((entry, index) => {
     const { chapter } = entry;
     const unlocked = chapterUnlocked(chapter.id, completed);
@@ -39,28 +41,38 @@ if (entry && (entry.status === "demo" || chapterUnlocked(entry.chapter.id, compl
     const name = document.createElement("span");
     name.className = "invitation-name";
     const number = document.createElement("small");
-    number.textContent = `CASE ${String(index + 1).padStart(2, "0")} · 第 ${index + 1} 章`;
+    number.textContent = chapterLabel(index);
     const title = document.createElement("strong");
     title.textContent = chapter.title;
     const role = document.createElement("span");
     role.textContent = chapter.setting;
     name.append(number, title, role);
+    if (chapter.teaser) {
+      const teaser = document.createElement("span");
+      teaser.className = "invitation-teaser";
+      teaser.textContent = chapter.teaser;
+      name.append(teaser);
+    }
     const status = document.createElement("span");
     status.className = "invitation-status";
     status.textContent = unlocked
       ? (inProgress ? "审阅中" : reviewable ? "已结案" : done ? "已结案" : "待审阅")
-      : "尚未解锁";
+      : `完成${chapterLabel(index - 1)}解锁`;
     const action = document.createElement("span");
     action.className = "invitation-action";
-    action.textContent = unlocked ? "↗" : "—";
+    action.textContent = unlocked ? "↗" : "";
     action.setAttribute("aria-hidden", "true");
-    card.setAttribute("aria-label", unlocked ? `${chapter.title}，${status.textContent}，打开邀约` : `${chapter.title}，完成第 ${index} 章后解锁`);
-    card.append(mark, name, status, action);
+    const meta = document.createElement("span");
+    meta.className = "invitation-meta";
+    meta.append(status);
+    if (unlocked) meta.append(action);
+    card.setAttribute("aria-label", unlocked ? `${chapter.title}，${status.textContent}，打开邀约` : `${chapter.title}，完成${chapterLabel(index - 1)}后解锁`);
+    card.append(mark, name, meta);
     item.append(card);
     list.append(item);
     return { id: chapter.id, title: chapter.title, unlocked, done, inProgress, reviewable };
   });
-  document.getElementById("chapter-progress")!.textContent = `${cards.filter(card => card.done).length} / ${cards.length} 已结案`;
+  document.getElementById("chapter-progress")!.textContent = `已结案 ${cards.filter(card => card.done).length} / ${cards.length}`;
   const next = cards.find(card => card.unlocked && card.inProgress) ??
     cards.find(card => card.unlocked && !card.done) ?? cards.at(-1);
   if (next) {

@@ -47,6 +47,7 @@ export interface Chapter {
   revision: number;
   title: string;
   setting: string;
+  teaser?: string;
   contact: Contact;
   speakers?: Record<string, Contact>;
   defaultSpeaker?: string;

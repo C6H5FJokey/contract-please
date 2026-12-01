@@ -6,6 +6,7 @@ export const yuchuan: Chapter = {
   "revision": 2,
   "title": "与川数字",
   "setting": "岗位：内容运营助理",
+  "teaser": "拉群聊入职，把签约主体、结算与离职条件问清。",
   "contact": {
     "name": "入职沟通群",
     "role": "与川数字",

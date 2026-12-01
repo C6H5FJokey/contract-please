@@ -9,18 +9,28 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => {
   if (!element) throw new Error(`Missing page element: ${id}`);
   return element as T;
 };
+
+const ADVANCE_COUNT_KEY = "contract-please:advance-count";
+
 export function mountNegotiation(entry: ChapterEntry) {
   const { chapter, story } = entry;
   const timeline = $("timeline");
   const chat = timeline.closest<HTMLElement>(".chat")!;
   const composer = $("composer");
   const sheet = $("sheet");
+  const sheetCue = $("sheet-cue");
+  const patienceButton = $<HTMLButtonElement>("patience");
+  const patienceHelp = $("patience-help");
+  const tabDocs = $<HTMLButtonElement>("tab-docs");
+  const tabChat = $<HTMLButtonElement>("tab-chat");
   const board = document.querySelector<HTMLElement>(".board")!;
   const modal = $<HTMLDialogElement>("modal");
   const storageKey = saveKey(chapter.id);
-  const chapterIndex = campaign.findIndex(entry => entry.chapter.id === chapter.id);
+  const chapterIndex = campaign.findIndex(item => item.chapter.id === chapter.id);
   const nextChapter = chapterIndex < 0 ? undefined : campaign[chapterIndex + 1]?.chapter;
   const startOfLog = timeline.firstElementChild!;
+  const desktopQuery = matchMedia("(min-width: 761px)");
+  const isDesktop = () => desktopQuery.matches;
   const currentFileKey = (id: string, version: number) => `${id}:${version}`;
   const quoteKey = (ref: Reference) => `${ref.document}:${ref.line}`;
   const quoteRef = ({ document, version, line }: Reference): Reference => ({ document, version, line });
@@ -44,17 +54,35 @@ export function mountNegotiation(entry: ChapterEntry) {
     return { game: openNegotiation(chapter, story), restored: false, readThrough: undefined };
   }
 
+  function readAdvanceCount() {
+    try { return Number(localStorage.getItem(ADVANCE_COUNT_KEY)) || 0; }
+    catch { return 0; }
+  }
+  function bumpAdvanceCount() {
+    advanceCount++;
+    try { localStorage.setItem(ADVANCE_COUNT_KEY, String(advanceCount)); }
+    catch { /* Ignore storage failures. */ }
+  }
+
   let { game, restored, readThrough } = load();
   let view = game.view();
   type Selection = Reference & { text: string; name: string };
+  type DeliveredFile = { document: string; version: number; name: string; revised: boolean };
   let delivered: Set<string>, unread: Set<string>, docId: string, docVersion: number | null;
   let picked: Selection | null, reused: Selection[], displayPatience: number;
-  let waitRow: HTMLButtonElement | undefined, resultRow: HTMLElement | undefined, playbackButton: HTMLButtonElement | undefined;
+  let waitRow: HTMLButtonElement | undefined, resultRow: HTMLElement | undefined;
+  let latestLineEl: HTMLElement | undefined, inlineContinueEl: HTMLButtonElement | undefined;
   let showPlan = false;
   let selectedSpot: Hotspot | undefined;
   let playing = false;
   let playbackPause: { kind: "line" | "files"; through: number; resolve: () => void } | undefined;
   let reviewRequested: "finish" | "files" | undefined;
+  let batchFiles: DeliveredFile[] = [];
+  let visitedTopics = new Set<string>();
+  let deskCueShown = false;
+  let deskCueTimer: ReturnType<typeof setTimeout> | undefined;
+  let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
+  let advanceCount = readAdvanceCount();
   const speakers = new Set<string>();
   const speakerContact = (id = chapter.defaultSpeaker) => id ? chapter.speakers?.[id] ?? chapter.contact : chapter.contact;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -64,13 +92,58 @@ export function mountNegotiation(entry: ChapterEntry) {
     avatar: chapter.contact.mark, contact: chapter.contact.name, "contact-role": chapter.contact.role,
   })) $(id).textContent = label;
 
+  function setPatienceHelp(open: boolean) {
+    patienceHelp.hidden = !open;
+    patienceButton.setAttribute("aria-expanded", String(open));
+  }
+  patienceButton.addEventListener("click", event => {
+    event.stopPropagation();
+    setPatienceHelp(patienceHelp.hidden);
+  });
+  document.addEventListener("click", event => {
+    if (!patienceHelp.hidden && event.target instanceof Node && !patienceButton.parentElement?.contains(event.target)) {
+      setPatienceHelp(false);
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !patienceHelp.hidden) {
+      setPatienceHelp(false);
+      patienceButton.focus();
+    }
+  });
+
   function switchPane(pane: "docs" | "chat") {
     board.dataset.pane = pane;
-    $("tab-docs").setAttribute("aria-pressed", String(pane === "docs"));
-    $("tab-chat").setAttribute("aria-pressed", String(pane === "chat"));
+    tabDocs.setAttribute("aria-pressed", String(pane === "docs"));
+    tabChat.setAttribute("aria-pressed", String(pane === "chat"));
+    updatePaneCues();
   }
-  $("tab-docs").addEventListener("click", () => switchPane("docs"));
-  $("tab-chat").addEventListener("click", () => switchPane("chat"));
+  tabDocs.addEventListener("click", () => switchPane("docs"));
+  tabChat.addEventListener("click", () => switchPane("chat"));
+
+  function updatePaneCues() {
+    if (view.proof && !playing && !picked) tabDocs.dataset.cue = "待圈选";
+    else if (unread.size > 0) tabDocs.dataset.cue = "新文件";
+    else if (view.review?.choosing && !playing) tabDocs.dataset.cue = "选条款";
+    else delete tabDocs.dataset.cue;
+
+    if (playing && playbackPause?.kind === "line") tabChat.dataset.cue = "继续";
+    else if (view.proof && !playing && picked) tabChat.dataset.cue = "去确认";
+    else delete tabChat.dataset.cue;
+  }
+
+  function refreshVisitedTopics() {
+    visitedTopics = new Set();
+    for (const command of game.save().commands) {
+      if (command.type !== "openTopic") continue;
+      if (command.from === "clause" && Object.hasOwn(chapter.clauseTopics, command.id)) {
+        visitedTopics.add(chapter.clauseTopics[command.id]);
+      } else if (command.from === "hotspot") {
+        const topicId = chapter.floorPlan?.hotspots.find(spot => spot.id === command.id)?.topic;
+        if (topicId) visitedTopics.add(topicId);
+      }
+    }
+  }
 
   const atBottom = () => timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop < 46;
   const scrollToEnd = () => { timeline.scrollTop = timeline.scrollHeight; };
@@ -80,11 +153,49 @@ export function mountNegotiation(entry: ChapterEntry) {
     if (follow) scrollToEnd();
   }
 
+  function clearInlineContinue() {
+    latestLineEl?.classList.remove("awaiting-next");
+    inlineContinueEl?.remove();
+    inlineContinueEl = undefined;
+  }
+
+  function showInlineContinue() {
+    clearInlineContinue();
+    latestLineEl?.classList.add("awaiting-next");
+    const label = advanceCount < 3 ? "点击此处或按空格继续 ▾" : "继续 ▾";
+    inlineContinueEl = button(label, resumePlayback, "inline-continue");
+    inlineContinueEl.setAttribute("aria-label", "继续下一句");
+    log(inlineContinueEl);
+    scrollToEnd();
+  }
+
+  function nudgeProgression() {
+    if (!playing || playbackPause?.kind !== "line") return;
+    clearTimeout(nudgeTimer);
+    inlineContinueEl?.classList.remove("nudge");
+    const bar = composer.querySelector<HTMLElement>(".advance-bar");
+    bar?.classList.remove("nudge");
+    void timeline.offsetWidth;
+    inlineContinueEl?.classList.add("nudge");
+    bar?.classList.add("nudge");
+    announce("请先点击对话区或按空格读完开场台词。");
+    nudgeTimer = setTimeout(() => {
+      inlineContinueEl?.classList.remove("nudge");
+      bar?.classList.remove("nudge");
+    }, 600);
+  }
+
+  sheet.addEventListener("click", event => {
+    if (!playing || playbackPause?.kind !== "line") return;
+    if (event.target instanceof Element && event.target.closest("button, a, select")) return;
+    nudgeProgression();
+  });
+
   function visibleFiles() {
     return view.documents.filter(file => delivered.has(currentFileKey(file.id, file.version)));
   }
 
-  function openFile(id: string, version: number | null = null) {
+  function openFile(id: string, version: number | null = null, switchToDocs = true) {
     const files = visibleFiles().filter(file => file.id === id);
     const latest = files.at(-1);
     if (!latest) return;
@@ -92,16 +203,38 @@ export function mountNegotiation(entry: ChapterEntry) {
     docId = id;
     docVersion = version === latest.version ? null : version;
     unread.delete(id);
-    switchPane("docs");
+    if (switchToDocs) switchPane("docs");
     renderDocuments(true);
+    if (playbackPause?.kind === "files" || view.review?.choosing) renderComposer();
+    updatePaneCues();
   }
 
   function locateFile(id: string, line?: string) {
     openFile(id);
     if (line) {
-      const entry = Array.from(sheet.querySelectorAll<HTMLElement>("[data-line]")).find(item => item.dataset.line === line);
-      entry?.scrollIntoView({ block: "nearest" });
+      const target = Array.from(sheet.querySelectorAll<HTMLElement>("[data-line]")).find(item => item.dataset.line === line);
+      target?.scrollIntoView({ block: "nearest" });
     }
+  }
+
+  function renderSheetCue() {
+    const reviewingFiles = playbackPause?.kind === "files";
+    if (view.proof && !playing) {
+      sheetCue.hidden = false;
+      sheetCue.className = "sheet-cue proof-mode";
+      sheetCue.textContent = picked
+        ? (isDesktop() ? "已圈选这句原文，可在右侧确认，或点其他句子改选。" : "已圈选这句原文，点下方按钮确认，或点其他句子改选。")
+        : "取证中：点击下方任意一句原文以圈选，上方标签可切换其他文件。";
+      return;
+    }
+    if (reviewingFiles && batchFiles.length > 1) {
+      sheetCue.hidden = false;
+      sheetCue.className = "sheet-cue";
+      sheetCue.textContent = `本次共收到 ${batchFiles.length} 份文件，上方带红点的标签都可切换翻看。`;
+      return;
+    }
+    sheetCue.hidden = true;
+    sheetCue.textContent = "";
   }
 
   function updateQuotes() {
@@ -121,15 +254,30 @@ export function mountNegotiation(entry: ChapterEntry) {
     if (reviewingFiles) {
       footer.append(button("看完了，继续", resumePlayback, "primary mobile-only"));
     } else if (!footer.hidden && view.proof) {
-      footer.append(node("span", "", `第 ${confirmed.length + 1} / ${view.proof.count} 段 · ${picked ? "已圈选" : "待圈选"}`),
-        button("返回交涉", () => { switchPane("chat"); scrollToEnd(); }, "quiet mobile-only"));
+      const stepIndex = confirmed.length + 1;
+      const isLast = stepIndex === view.proof.count;
+      const statusText = picked
+        ? `已选第 ${stepIndex} 句`
+        : (view.proof.count > 1 ? `请点选第 ${stepIndex} / ${view.proof.count} 句原文` : "请点选一句原文");
+      footer.append(node("span", "", statusText));
+      const actions = node("div", "doc-footer-actions mobile-only");
+      actions.append(button("返回交涉", () => { switchPane("chat"); scrollToEnd(); }, "quiet"));
+      if (picked) {
+        const currentPicked = picked;
+        actions.append(button(isLast ? "发出对照" : "确认这句", () => {
+          dispatch({ type: "cite", ref: quoteRef(currentPicked) });
+        }, "primary"));
+      }
+      footer.append(actions);
     }
-    if (footer.hidden) sheet.classList.remove("quote-target");
+    const needsQuote = Boolean(view.proof && !playing && !picked);
+    sheet.classList.toggle("quote-target", needsQuote);
+    renderSheetCue();
+    updatePaneCues();
   }
 
   function pickQuote(quote: Selection | null) {
     picked = quote;
-    sheet.classList.remove("quote-target");
     updateQuotes();
     renderComposer();
   }
@@ -175,6 +323,7 @@ export function mountNegotiation(entry: ChapterEntry) {
     showPlan = true;
     switchPane("docs");
     renderDocuments(true);
+    if (view.review?.choosing) renderComposer();
   }
 
   function renderFloorPlan() {
@@ -239,7 +388,15 @@ export function mountNegotiation(entry: ChapterEntry) {
         return;
       }
     }
-    const versions = available.filter(file => file.id === docId);
+    let versions = available.filter(file => file.id === docId);
+    if (!versions.length && files.length) {
+      docId = files[0].id;
+      docVersion = null;
+      versions = available.filter(file => file.id === docId);
+      tabs.querySelectorAll<HTMLButtonElement>(".file-tab").forEach((tab, index) => {
+        tab.setAttribute("aria-pressed", String(files[index]?.id === docId));
+      });
+    }
     const latest = versions.at(-1);
     const current = versions.find(file => file.version === docVersion) ?? latest;
     if (!current) return;
@@ -252,7 +409,7 @@ export function mountNegotiation(entry: ChapterEntry) {
       const select = node("select", "version");
       select.setAttribute("aria-label", "文件版本");
       for (const version of versions.slice().reverse()) {
-        const option = node("option", "", `第 ${version.version} 版${version === latest ? " · 当前" : " · 旧稿"}`);
+        const option = node("option", "", `第 ${version.version} 版（${version === latest ? "当前" : "旧稿"}）`);
         option.value = String(version.version);
         option.selected = version === current;
         select.append(option);
@@ -267,25 +424,33 @@ export function mountNegotiation(entry: ChapterEntry) {
       const topic = current.id === chapter.contract && current === latest
         ? view.review.topics.find(item => section.id && item.id === chapter.clauseTopics[section.id])
         : undefined;
-      const heading = node("h4", topic ? "topic-heading" : "", topic ? undefined : section.label);
+      const sectionHeading = node("h4", topic ? "topic-heading" : "", topic ? undefined : section.label);
       if (topic) {
+        const visited = visitedTopics.has(topic.id);
         if (section.id && view.review.choosing && !playing) {
           const id = section.id;
-          const start = button("", () => dispatch({ type: "openTopic", from: "clause", id }), "topic-start");
+          const start = button("", () => {
+            sheet.classList.remove("desk-cue");
+            dispatch({ type: "openTopic", from: "clause", id });
+          }, `topic-start${visited && !topic.amended ? " visited" : ""}`);
           const indicators = node("span", "topic-indicators");
           if (topic.amended) indicators.append(node("span", "topic-indicator amended", "已改稿"));
-          indicators.append(node("span", "topic-indicator", topic.amended ? "继续谈 →" : "从这条谈 →"));
+          else if (visited) indicators.append(node("span", "topic-indicator visited-tag", "已问过"));
+          const cta = node("span", `topic-indicator topic-cta${visited || topic.amended ? " subtle" : ""}`,
+            topic.amended || visited ? "继续谈 →" : "从这条谈 →");
+          indicators.append(cta);
           start.append(node("span", "", section.label), indicators);
-          heading.append(start);
+          sectionHeading.append(start);
         } else {
-          heading.append(node("span", "", section.label));
+          sectionHeading.append(node("span", "", section.label));
           const indicators = node("span", "topic-indicators");
           if (topic.amended) indicators.append(node("span", "topic-indicator amended", "已改稿"));
-          if (topic.id === view.review.activeTopic) indicators.append(node("span", "topic-indicator", "本轮话题"));
-          heading.append(indicators);
+          else if (visited && topic.id !== view.review.activeTopic) indicators.append(node("span", "topic-indicator visited-tag", "已问过"));
+          if (topic.id === view.review.activeTopic) indicators.append(node("span", "topic-indicator active-tag", "正在谈"));
+          sectionHeading.append(indicators);
         }
       }
-      block.append(heading);
+      block.append(sectionHeading);
       for (const line of section.lines) {
         const paragraph = node("div", "document-line");
         paragraph.dataset.line = line.id;
@@ -293,7 +458,7 @@ export function mountNegotiation(entry: ChapterEntry) {
         if (edits) {
           for (const old of edits) {
             const deleted = node("p", "deleted-line");
-            deleted.append(node("span", "revision-label", `第 ${old.version} 版 · 已替换`),
+            deleted.append(node("span", "revision-label", `第 ${old.version} 版（已替换）`),
               node("del", "", old.text));
             paragraph.append(deleted);
           }
@@ -318,10 +483,10 @@ export function mountNegotiation(entry: ChapterEntry) {
       content.append(block);
     }
     if (current.id === chapter.signing?.directory && current === latest) {
-      const versions = node("section", "term");
-      versions.append(node("h4", "", "本次签署所用版本"));
-      versions.append(signingFileList([chapter.contract, ...chapter.signing.attachments]));
-      content.append(versions);
+      const versionsSection = node("section", "term");
+      versionsSection.append(node("h4", "", "本次签署所用版本"));
+      versionsSection.append(signingFileList([chapter.contract, ...chapter.signing.attachments]));
+      content.append(versionsSection);
     }
     sheet.replaceChildren(content);
     sheet.scrollTop = resetScroll ? 0 : scroll;
@@ -331,14 +496,15 @@ export function mountNegotiation(entry: ChapterEntry) {
   function announce(text: string) { $("announce").textContent = text; }
 
   function renderPatience() {
-    const bar = $("patience");
-    bar.setAttribute("aria-label", `对方耐心 ${displayPatience} / ${view.maxPatience}`);
+    patienceButton.setAttribute("aria-label", `对方耐心 ${displayPatience} / ${view.maxPatience}，点按查看说明`);
     const segments = node("span", "patience-segments");
     segments.setAttribute("aria-hidden", "true");
     for (let index = 0; index < view.maxPatience; index++) {
       segments.append(node("span", index < displayPatience ? "full" : "empty"));
     }
-    bar.replaceChildren(node("span", "minor", "耐心"), segments);
+    const hint = node("span", "patience-info-mark", "?");
+    hint.setAttribute("aria-hidden", "true");
+    patienceButton.replaceChildren(node("span", "minor", "耐心"), segments, hint);
   }
 
   function renderEvent(event: GameEvent, text = "text" in event ? event.text : undefined, replay = false) {
@@ -352,6 +518,7 @@ export function mountNegotiation(entry: ChapterEntry) {
       row.append(node("p", "speaker", label));
       const bubble = node("p", "bubble", text);
       row.append(bubble);
+      latestLineEl = bubble;
       log(row);
       if (text !== event.text) bubble.classList.add("streaming");
       return (updated: string) => {
@@ -367,54 +534,70 @@ export function mountNegotiation(entry: ChapterEntry) {
           delivered.add(currentFileKey(version.id, version.version));
         }
       }
-      if (!replay && event.document !== docId) unread.add(event.document);
+      if (!replay) {
+        batchFiles.push({ document: event.document, version: event.version, name: event.name, revised: event.revised });
+        if (isDesktop() && batchFiles.length === 1) {
+          showPlan = false;
+          docId = event.document;
+          docVersion = null;
+          unread.delete(event.document);
+        } else if (event.document !== docId || !isDesktop()) {
+          unread.add(event.document);
+        }
+      }
       row = node("div", "file-message");
       const attachment = button("", () => openFile(event.document, event.version), "file-card");
       const info = node("span", "file-info");
-      info.append(node("strong", "", event.name), node("small", "", `${event.revised ? "书面改稿" : "收到文件"} · 第 ${event.version} 版`));
+      info.append(node("strong", "", event.name), node("small", "", `${event.revised ? "书面改稿" : "新文件"}（第 ${event.version} 版）`));
       const icon = node("span", "file-icon", event.revised ? "改" : "件");
       icon.setAttribute("aria-hidden", "true");
       attachment.append(icon, info, node("span", "file-open", "打开 →"));
       row.append(attachment);
       if (!replay) {
-        renderDocuments();
+        const autoOpened = isDesktop() && batchFiles.length === 1;
+        renderDocuments(autoOpened);
+        if (autoOpened && event.revised) {
+          sheet.querySelector<HTMLElement>(".revised-line")?.scrollIntoView({ block: "center" });
+        }
         announce(`${event.revised ? "收到改稿" : "收到文件"}：${event.name}`);
       }
     } else if (event.kind === "submission") {
       row = node("article", "submission");
       const heading = node("div", "submission-heading");
-      const reuse = button("沿用引用", () => {
+      const reuse = button("沿用这组引文", () => {
         if (playing || !view.proof) return;
         reused = event.quotes;
         pickQuote(nextReused());
         scrollToEnd();
       }, "text-action reuse");
-      heading.append(node("strong", "", "原文对照记录"),
+      heading.append(node("strong", "", "原文对照"),
         node("span", `result-tag ${event.accepted ? "matched" : ""}`, event.accepted ? "对照成立" : "对照未成立"),
         reuse);
       row.append(heading);
       if (event.claim) {
         const item = node("blockquote");
-        item.append(node("cite", "", `${speakerContact(event.speaker).name} · 本轮原话`), node("p", "", event.claim));
+        item.append(node("cite", "", `${speakerContact(event.speaker).name}刚才的原话`), node("p", "", event.claim));
         row.append(item);
       }
       for (const quote of event.quotes) {
         const item = node("blockquote");
-        item.append(node("cite", "", `${quote.name} · 第 ${quote.version} 版`), node("p", "", quote.text));
+        item.append(node("cite", "", `${quote.name}（第 ${quote.version} 版）`), node("p", "", quote.text));
         row.append(item);
       }
     } else if (event.kind === "setback") {
       displayPatience = event.patience;
       if (!replay) renderPatience();
-      row = node("p", "log-note setback", event.counter === "wrong" ? "对照未成立 · 耐心 −1" : "交涉陷入僵局 · 耐心 −1");
+      row = node("p", "log-note setback", event.counter === "wrong" ? "这句没对上，对方耐心减 1" : "谈僵了，对方耐心减 1");
     } else if (event.kind === "amendment") {
       displayPatience += event.recovered;
       if (!replay) renderPatience();
-      row = node("p", "log-note amendment", `改稿已收到 · ${event.title}${event.recovered ? " · 耐心 +1" : ""}`);
+      row = node("p", "log-note amendment", `已收到改稿「${event.title}」${event.recovered ? "，耐心恢复 1 点" : ""}`);
     } else if (event.kind === "thought") {
       row = node("p", "thought", event.text);
+      latestLineEl = row;
     } else if (event.kind === "discovery") {
       row = node("p", "thought", asThought(event.text));
+      latestLineEl = row;
     } else if (event.kind === "locate") {
       if (!replay) locateFile(event.document, event.line);
     } else if (event.kind === "review") {
@@ -442,17 +625,25 @@ export function mountNegotiation(entry: ChapterEntry) {
       return pausePlayback("line", event.id);
     },
     reviewFiles(event) {
-      announce("文件已送达。看完后选择继续。");
+      announce("文件已送达。看完后继续。");
       return pausePlayback("files", event.id);
     },
     reduced: () => reduceMotion.matches,
     onIdle() {
+      clearInlineContinue();
+      batchFiles = [];
       playing = false;
       readThrough = view.events.at(-1)?.id ?? 0;
       saveProgress();
       if (view.phase === "ended") completeChapter(localStorage, chapter.id);
       displayPatience = view.patience;
       sync();
+      if (view.review?.choosing && visitedTopics.size === 0 && !deskCueShown) {
+        deskCueShown = true;
+        clearTimeout(deskCueTimer);
+        sheet.classList.add("desk-cue");
+        deskCueTimer = setTimeout(() => sheet.classList.remove("desk-cue"), 1600);
+      }
       const last = view.events.at(-1);
       if (last?.kind === "thought" || (last?.kind === "message" && last.who === "contact")) announce(last.text);
       if (reviewRequested) {
@@ -466,8 +657,23 @@ export function mountNegotiation(entry: ChapterEntry) {
 
   chat.addEventListener("click", event => {
     if (!playing || playbackPause?.kind === "files" || !(event.target instanceof Element) ||
-        event.target.closest("button, a, input, select, textarea, summary")) return;
+        event.target.closest("button, a, input, select, textarea, summary, .patience-wrap")) return;
     if (window.getSelection()?.isCollapsed === false) return;
+    resumePlayback();
+  });
+
+  window.addEventListener("keydown", event => {
+    if (!playing || playbackPause?.kind === "files" || modal.open) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    if (event.key !== " " && event.key !== "Enter") return;
+    const active = document.activeElement;
+    if (active instanceof Element &&
+        active.closest("button, a, input, select, textarea, summary, [contenteditable]") &&
+        !active.classList.contains("inline-continue") &&
+        !active.classList.contains("advance-bar")) {
+      return;
+    }
+    event.preventDefault();
     resumePlayback();
   });
 
@@ -479,8 +685,9 @@ export function mountNegotiation(entry: ChapterEntry) {
   function pausePlayback(kind: "line" | "files", through: number) {
     return new Promise<void>(resolve => {
       playbackPause = { kind, through, resolve };
+      if (kind === "line") showInlineContinue();
       renderComposer();
-      if (kind === "files") updateQuotes();
+      updateQuotes();
     });
   }
 
@@ -491,13 +698,19 @@ export function mountNegotiation(entry: ChapterEntry) {
     }
     const { kind, through, resolve } = playbackPause;
     playbackPause = undefined;
+    if (kind === "line") {
+      clearInlineContinue();
+      bumpAdvanceCount();
+    }
     readThrough = through;
     saveProgress();
     if (kind === "files") {
+      batchFiles = [];
       switchPane("chat");
       updateQuotes();
     }
     renderComposer();
+    updatePaneCues();
     scrollToEnd();
     resolve();
   }
@@ -520,6 +733,7 @@ export function mountNegotiation(entry: ChapterEntry) {
     const delta = game.act(command);
     if (!delta) return;
     view = game.view();
+    refreshVisitedTopics();
     if (command.type === "cite") picked = nextReused();
     else if (command.type === "revise") picked = previous;
     if (!view.proof) {
@@ -534,6 +748,7 @@ export function mountNegotiation(entry: ChapterEntry) {
     if (command.type === "continue") displayPatience = view.patience;
     saveProgress();
     playing = true;
+    batchFiles = [];
     if (command.type !== "investigate") switchPane("chat");
     sync();
     scrollToEnd();
@@ -544,45 +759,79 @@ export function mountNegotiation(entry: ChapterEntry) {
     const reviewingFiles = playbackPause?.kind === "files";
     chat.classList.toggle("can-advance", playing && !reviewingFiles);
     if (reviewingFiles) {
+      const firstUnread = batchFiles.find(file => unread.has(file.document));
+      const revised = batchFiles.some(file => file.revised);
       const row = node("div", "review-actions");
-      row.append(button("看完了，继续", resumePlayback, "primary"));
-      composer.replaceChildren(node("p", "minor", "可以先打开附件，读完再继续。"), row);
+      let hint: string;
+      if (!isDesktop() && firstUnread) {
+        hint = revised ? "收到书面改稿，先翻看修改内容再继续。" : "收到新文件，先打开看看再继续。";
+        row.append(
+          button(`打开《${firstUnread.name}》`, () => openFile(firstUnread.document, firstUnread.version), "primary"),
+          button("先不看，继续", resumePlayback, "quiet"),
+        );
+      } else {
+        hint = batchFiles.length > 1
+          ? `共收到 ${batchFiles.length} 份文件，已在左侧摊开，上方带红点的标签都可翻看。`
+          : revised
+            ? "改稿已在左侧摊开，核对完红线修改后再继续。"
+            : "新文件已在左侧摊开，读完后点下方继续。";
+        row.append(button("看完了，继续", resumePlayback, "primary"));
+      }
+      composer.replaceChildren(node("p", "minor", hint), row);
       scrollToEnd();
       return;
     }
     if (playing) {
-      if (!playbackButton) playbackButton = button("", resumePlayback, "skip");
-      const next = playbackPause?.kind === "line";
-      playbackButton.textContent = next ? "下一句" : "立即显示";
-      playbackButton.classList.toggle("primary", next);
-      playbackButton.classList.toggle("quiet", !next);
-      if (!composer.contains(playbackButton)) composer.replaceChildren(playbackButton);
+      const waitingNext = playbackPause?.kind === "line";
+      const bar = button("", resumePlayback, `advance-bar ${waitingNext ? "primary" : "quiet"}`);
+      const text = node("span", "", waitingNext ? "继续 ▾" : "跳过打字，立即显示");
+      bar.append(text);
+      if (waitingNext) {
+        const keyHint = node("span", "key-hint", "按空格或点对话区");
+        keyHint.setAttribute("aria-hidden", "true");
+        bar.append(keyHint);
+      }
+      composer.replaceChildren(bar);
       return;
     }
     composer.replaceChildren();
     const addAction = (text: string, command: Command, style = "reply") => composer.append(button(text, () => dispatch(command), style));
     if (view.phase === "refused") {
-      addAction("再谈一次 · 耐心回到 5", { type: "continue" });
-      addAction("接受婉拒，放弃合同", { type: "finish", result: "leave" });
+      addAction("请求继续谈（耐心恢复到满格）", { type: "continue" });
+      addAction("算了，放弃这份合同", { type: "finish", result: "leave" });
     } else if (view.phase === "ended") {
       composer.append(button("查看当前合同", () => openFile(chapter.contract), "reply"));
       const row = node("div", "review-actions");
-      row.append(button("章节首页", () => { location.href = "./"; }, "quiet"));
-      if (nextChapter) row.append(button(`进入下一章 ${nextChapter.title}`, () => {
+      row.append(button("返回首页", () => { location.href = "./"; }, "quiet"));
+      if (nextChapter) row.append(button(`进入下一章：${nextChapter.title}`, () => {
         location.href = chapterUrl(nextChapter.id);
       }, "primary"));
       composer.append(row);
     } else if (view.proof) {
       renderProof();
     } else if (view.review?.choosing) {
+      const contractName = chapter.documents[chapter.contract]?.name ?? "合同";
+      const viewingContract = !showPlan && docId === chapter.contract;
+      const targetName = chapter.speakers ? "群里" : chapter.contact.name;
+      if (viewingContract) {
+        composer.append(node("p", "desk-guide desktop-only",
+          `← 在左侧《${contractName}》点任意一条「从这条谈」，向${targetName}开口提问。`));
+      }
       const row = node("div", "review-actions");
-      row.append(button("去合同选话题", () => {
-        openFile(chapter.contract);
-        sheet.focus({ preventScroll: true });
-      }, "primary"));
-      if (chapter.floorPlan) row.append(button("看户型图", openPlan, "quiet"));
-      if (view.amendments.length) row.append(button("核对完毕，结束审阅", showFinishDialog, "quiet"));
-      composer.append(row);
+      if (!viewingContract) {
+        row.append(button(`切回《${contractName}》选条款`, () => {
+          openFile(chapter.contract);
+          sheet.focus({ preventScroll: true });
+        }, "primary"));
+      } else {
+        row.append(button(`打开《${contractName}》选条款 →`, () => {
+          openFile(chapter.contract);
+          sheet.focus({ preventScroll: true });
+        }, "primary mobile-only"));
+      }
+      if (chapter.floorPlan) row.append(button("查看户型图", openPlan, "quiet"));
+      if (view.amendments.length) row.append(button("核对完毕，决定签不签", showFinishDialog, "quiet"));
+      if (row.childElementCount) composer.append(row);
     } else if (view.choices.length || view.review?.canEndTopic) {
       for (const [index, choice] of view.choices.entries()) {
         const reply = button("", () => dispatch({ type: "choose", id: choice.id }), "reply");
@@ -592,46 +841,88 @@ export function mountNegotiation(entry: ChapterEntry) {
         composer.append(reply);
       }
       if (view.review?.canEndTopic) {
-        addAction("先结束本轮", { type: "endTopic" }, "quiet end-topic");
+        addAction("先聊到这，回合同看看", { type: "endTopic" }, "quiet end-topic");
       }
     } else {
-      composer.append(button("核对完毕，结束审阅", showFinishDialog, "primary"));
+      composer.append(button("核对完毕，决定签不签", showFinishDialog, "primary"));
     }
     composer.scrollTop = 0;
   }
 
   function renderProof() {
     if (!view.proof) return;
-    const { confirmed, count, defer, canSubmit } = view.proof;
+    const { confirmed, count, defer, canSubmit, minQuotes, claim, speaker } = view.proof;
     const header = node("div", "proof-header");
-    header.append(node("p", "proof-kicker", `原文对照 · 第 ${confirmed.length + 1} / ${count} 段`),
-      button("去文件圈选", focusQuotation, "quiet"));
+    const kickerText = claim
+      ? "找出能反驳这句话的原文"
+      : count === 1
+        ? "从左侧文件圈选一句原文"
+        : minQuotes && minQuotes < count
+          ? `圈选相互矛盾的原文（至少 ${minQuotes} 句）`
+          : `圈选 ${count} 句相互矛盾的原文`;
+    header.append(node("p", "proof-kicker", kickerText));
+    const focusBtn = button(showPlan ? "切回文件" : "去文件圈选", focusQuotation,
+      showPlan ? "quiet" : "quiet mobile-only");
+    header.append(focusBtn);
     composer.append(header);
-    for (const [index, quote] of confirmed.entries()) {
-      const entry = button(`更换第 ${index + 1} 段 · ${quote.text}`,
-        () => dispatch({ type: "revise", index }, quote), "quote-chip confirmed");
-      entry.title = `${quote.name} · 第 ${quote.version} 版`;
-      composer.append(entry);
+
+    if (claim) {
+      const anchor = node("div", "proof-claim");
+      anchor.append(node("span", "proof-claim-label", `${speakerContact(speaker).name}刚才说`),
+        node("p", "", `「${claim}」`));
+      composer.append(anchor);
     }
-    if (picked) {
-      const quote = node("div", "picked-quote");
-      quote.append(node("div", "", `${picked.name} · 第 ${picked.version} 版`), node("p", "", picked.text));
-      quote.append(button("取消圈选", () => pickQuote(null), "text-action"));
-      composer.append(quote);
+
+    const slots = node("div", "proof-slots");
+    for (let index = 0; index < count; index++) {
+      const done = confirmed[index];
+      if (done) {
+        const entry = button("", () => dispatch({ type: "revise", index }, done), "quote-chip confirmed");
+        const top = node("span", "quote-chip-head");
+        top.append(node("span", "", `${done.name}（第 ${done.version} 版）`), node("span", "quote-chip-edit", "更换"));
+        entry.append(top, node("span", "quote-chip-text", done.text));
+        entry.title = `点击更换第 ${index + 1} 句`;
+        slots.append(entry);
+      } else if (index === confirmed.length) {
+        if (picked) {
+          const quote = node("div", "picked-quote");
+          quote.append(node("div", "", `${picked.name}（第 ${picked.version} 版）`), node("p", "", picked.text));
+          quote.append(button("取消圈选", () => pickQuote(null), "text-action"));
+          slots.append(quote);
+        } else {
+          const empty = node("div", "proof-slot-empty");
+          const label = count > 1 ? `第 ${index + 1} 句待圈选` : "待圈选原文";
+          const tip = isDesktop()
+            ? "点击左侧文件里的任意一句原文（可切换顶部其他文件）"
+            : "点上方「去文件圈选」，在文件里点一句原文";
+          empty.append(node("strong", "", label), node("span", "", tip));
+          slots.append(empty);
+        }
+      } else {
+        const pending = node("div", "proof-slot-pending");
+        const optional = minQuotes !== undefined && index >= minQuotes;
+        pending.append(node("span", "", `第 ${index + 1} 句`),
+          node("span", "minor", optional ? "可补充，也可直接对照" : "确认上一句后再选"));
+        slots.append(pending);
+      }
     }
+    composer.append(slots);
+
     const alternatives = availableReuse().filter(quote => !picked || quoteKey(picked) !== quoteKey(quote) || picked.version !== quote.version);
     if (alternatives.length) {
       const reuse = node("details", "reused-quotes");
-      reuse.append(node("summary", "", "从记录中选用"));
+      reuse.append(node("summary", "", "从刚才的记录里选"));
       for (const quote of alternatives) reuse.append(button(quote.text, () => pickQuote(quote), "quote-chip"));
       composer.append(reuse);
     }
     const row = node("div", "proof-actions");
-    const submit = button(confirmed.length + 1 === count ? "发出对照" : "确认这一段",
-      () => { if (picked) dispatch({ type: "cite", ref: quoteRef(picked) }); }, "primary");
+    const submitLabel = confirmed.length + 1 === count ? "发出对照" : "确认这句，选下一句";
+    const submit = button(submitLabel, () => {
+      if (picked) dispatch({ type: "cite", ref: quoteRef(picked) });
+    }, "primary");
     submit.disabled = !picked;
     row.append(button(defer, () => dispatch({ type: "defer" }), "quiet"));
-    if (canSubmit) row.append(button("用已确认原文发出对照", () => dispatch({ type: "submitProof" }), picked ? "quiet" : "primary"));
+    if (canSubmit) row.append(button("直接发出对照", () => dispatch({ type: "submitProof" }), picked ? "quiet" : "primary"));
     if (picked || !canSubmit) row.append(submit);
     composer.append(row);
   }
@@ -654,13 +945,13 @@ export function mountNegotiation(entry: ChapterEntry) {
     for (const [id, amendment] of Object.entries(chapter.amendments)) {
       const applied = view.amendments.includes(id);
       const item = node("section", "recap");
-      item.append(node("h4", "", `${applied ? "已修改" : "未修改"} · ${amendment.title}`),
+      item.append(node("h4", "", `${applied ? "已改稿" : "未修改"}：${amendment.title}`),
         node("p", "", asThought(applied ? amendment.edited : amendment.open)), node("p", "minor", asThought(amendment.lesson)));
       if (view.outcome === "sign") {
         const available = visibleFiles();
         for (const ref of amendment.recap ?? []) {
           const doc = available.filter(file => file.id === ref.document).at(-1);
-          if (doc) item.append(button(`回看${doc.name}`, () => locateFile(doc.id, ref.line), "text-action"));
+          if (doc) item.append(button(`回看《${doc.name}》`, () => locateFile(doc.id, ref.line), "text-action"));
         }
       }
       resultRow.append(item);
@@ -677,6 +968,7 @@ export function mountNegotiation(entry: ChapterEntry) {
 
   function sync() {
     const follow = atBottom();
+    refreshVisitedTopics();
     renderPatience();
     renderDocuments();
     renderComposer();
@@ -685,11 +977,14 @@ export function mountNegotiation(entry: ChapterEntry) {
     const participants = chapter.speakers ? [
       speakerContact().name, ...Array.from(speakers, id => speakerContact(id).name),
     ].join("、") : chapter.contact.role;
-    $("contact-role").textContent = topic ? `${participants} · ${topic.label}` : participants;
+    $("contact-role").textContent = topic ? `正在谈：${topic.label}` : participants;
     board.classList.toggle("can-reuse", Boolean(view.proof) && !playing);
-    $("finish").hidden = view.phase !== "active";
-    $<HTMLButtonElement>("finish").disabled = playing;
+    const finishBtn = $<HTMLButtonElement>("finish");
+    finishBtn.hidden = view.phase !== "active";
+    finishBtn.disabled = playing;
+    finishBtn.classList.toggle("ready", view.amendments.length > 0 && Boolean(view.review?.choosing) && !playing);
     $<HTMLButtonElement>("restart").disabled = playing;
+    updatePaneCues();
     if (follow) scrollToEnd();
   }
 
@@ -771,24 +1066,37 @@ export function mountNegotiation(entry: ChapterEntry) {
     ]);
   });
 
+  desktopQuery.addEventListener("change", () => {
+    renderSheetCue();
+    renderComposer();
+  });
+
   function start(replay: boolean) {
+    clearInlineContinue();
+    clearTimeout(deskCueTimer);
+    sheet.classList.remove("desk-cue");
+    setPatienceHelp(false);
     delivered = new Set(chapter.initialFiles.map(id => currentFileKey(id, 1)));
-    unread = new Set();
-    docId = chapter.contract;
+    const initialDoc = chapter.initialFiles.includes(chapter.contract)
+      ? chapter.contract
+      : (chapter.initialFiles[0] ?? chapter.contract);
+    unread = new Set(replay ? [] : chapter.initialFiles.filter(id => id !== initialDoc));
+    docId = initialDoc;
     docVersion = null;
     showPlan = false;
     selectedSpot = undefined;
     picked = null;
     reused = [];
+    batchFiles = [];
+    deskCueShown = replay;
     displayPatience = view.maxPatience;
-    resultRow = waitRow = undefined;
+    resultRow = waitRow = latestLineEl = undefined;
     reviewRequested = undefined;
     speakers.clear();
     switchPane("chat");
     timeline.replaceChildren(startOfLog);
     sheet.scrollTop = 0;
     if (replay) {
-      // Saves from before file review played the entire history on load.
       const restoredThrough = typeof readThrough === "number" && Number.isInteger(readThrough)
         ? readThrough : view.events.at(-1)?.id ?? 0;
       const pending = view.events.filter(event => event.id > restoredThrough);
@@ -796,6 +1104,7 @@ export function mountNegotiation(entry: ChapterEntry) {
         if (event.id > restoredThrough) break;
         renderEvent(event, undefined, true);
       }
+      if (delivered.has(currentFileKey(chapter.contract, 1))) docId = chapter.contract;
       playing = pending.length > 0;
       if (!playing) displayPatience = view.patience;
       sync();

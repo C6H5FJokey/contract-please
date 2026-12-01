@@ -22,9 +22,9 @@
         </span>
       </a>
       <div class="mast-actions" id="mast-actions" hidden>
-        <a id="home-link" class="quiet" href="./">章节首页</a>
+        <a id="home-link" class="quiet" href="./">返回首页</a>
         <button id="restart" type="button" class="quiet">重新开始</button>
-        <button id="finish" type="button" class="primary">结束审阅</button>
+        <button id="finish" type="button" class="quiet">结束审阅</button>
       </div>
     </header>
 
@@ -34,6 +34,11 @@
           <h1>来，<br />签合同</h1>
           <div class="lobby-lead">
             <p class="lobby-lede">面试时说的，和纸上写的一样吗？<br />笔还没落下，一切都来得及。</p>
+            <ol class="lobby-steps" aria-label="怎么玩">
+              <li><span class="step-num" aria-hidden="true">01</span><span>读合同，点条款向对方发问</span></li>
+              <li><span class="step-num" aria-hidden="true">02</span><span>听出矛盾，圈原文当面对质</span></li>
+              <li><span class="step-num" aria-hidden="true">03</span><span>谈妥书面改稿，再决定签不签</span></li>
+            </ol>
             <a id="lobby-continue" class="primary lobby-continue" hidden>
               <span id="lobby-continue-label">打开第一份邀约</span>
               <span class="arrow" aria-hidden="true">→</span>
@@ -47,7 +52,7 @@
             <p id="chapter-progress"></p>
           </div>
           <ol id="chapter-list"></ol>
-          <p class="invitations-note">交涉进度保存在本机浏览器</p>
+          <p class="invitations-note">不限时，自由提问不扣耐心，进度保存在本机浏览器</p>
         </section>
       </div>
       <footer class="lobby-footer">改编自公开劳动争议案例，人物、公司与剧情均为虚构。</footer>
@@ -71,6 +76,7 @@
             <span id="doc-count" class="minor"></span>
           </div>
           <nav id="file-tabs" aria-label="已收到的文件"></nav>
+          <div id="sheet-cue" class="sheet-cue" hidden></div>
           <div id="sheet" class="sheet" tabindex="0" aria-label="当前文件"></div>
           <div id="doc-footer" class="doc-footer" hidden></div>
         </section>
@@ -84,10 +90,15 @@
                 <p id="contact-role"></p>
               </div>
             </div>
-            <div id="patience"></div>
+            <div class="patience-wrap">
+              <button type="button" id="patience" aria-expanded="false" aria-controls="patience-help"></button>
+              <div id="patience-help" class="patience-help" role="note" hidden>
+                自由提问和翻看文件都不扣耐心。举证失误或谈僵减 1 点，收到书面改稿恢复 1 点，归零也可请求续谈。
+              </div>
+            </div>
           </div>
           <div id="timeline" class="timeline" role="log" aria-label="交涉记录" aria-live="off" tabindex="0">
-            <p class="chat-date">签署前 · 交涉记录</p>
+            <p class="chat-date">签署前</p>
           </div>
           <div id="composer" class="composer" aria-label="交涉操作"></div>
         </section>
