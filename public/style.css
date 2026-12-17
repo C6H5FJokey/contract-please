@@ -5,45 +5,45 @@
 :root {
   color-scheme: light;
 
-  /* 桌面：淡青瓷，比纸低一档 */
-  --ground: #dfe2d9;
-  --ground-deep: #d8dcd1;
-  --panel: #f1f2ea;
-  --panel-deep: #e9eae1;
-  --line: #c2c7b8;
-  --line-soft: #d7dad0;
+  /* 桌面：素石微暖灰，退后一步托起纸面 */
+  --ground: #e6e3dd;
+  --ground-deep: #dedad3;
+  --panel: #f5f3ef;
+  --panel-deep: #edeae4;
+  --line: #cac5bc;
+  --line-soft: #dedad2;
 
-  /* 纸 */
-  --paper: #fcfcf7;
-  --paper-deep: #eef0e6;
-  --paper-edge: #d5d8ca;
-  --paper-rule: #e5e7dc;
+  /* 纸：洁净棉纸白，全场最亮 */
+  --paper: #fdfcfa;
+  --paper-deep: #f1eee8;
+  --paper-edge: #d7d3cb;
+  --paper-rule: #e8e4dc;
 
-  /* 墨 */
-  --ink: #1e221d;
-  --ink-2: #4d554c;
-  --ink-3: #59615a;
+  /* 墨：温润松烟墨 */
+  --ink: #1e1c1a;
+  --ink-2: #4c4944;
+  --ink-3: #5c5852;
 
   /* 印泥 */
   --seal: #a33127;
   --seal-deep: #8c2a21;
-  --seal-mid: #8f4a3e;
-  --seal-wash: rgba(163, 49, 39, 0.07);
+  --seal-mid: #8b4338;
+  --seal-wash: rgba(163, 49, 39, 0.068);
 
   --white: #fff;
   --on-seal: #fff8f6;
-  --line-hover: #a8ae9c;
-  --line-locked: #b3b9a8;
-  --line-scroll: #b0b6a4;
-  --line-thought: #b9c0af;
-  --line-dialog-hover: #b9b4a3;
-  --ink-unavailable: #64695f;
-  --ink-deleted: #6b6a5e;
-  --ink-revision: #6f6a5a;
-  --ink-wash: rgba(30, 34, 29, 0.045);
-  --ink-hover-wash: rgba(30, 34, 29, 0.06);
-  --ink-disabled-wash: rgba(30, 34, 29, 0.035);
-  --quote-underline: rgba(109, 117, 106, 0.6);
+  --line-hover: #b2aca2;
+  --line-locked: #bdb7ad;
+  --line-scroll: #bab4aa;
+  --line-thought: #c4beb4;
+  --line-dialog-hover: #b8b2a7;
+  --ink-unavailable: #64605a;
+  --ink-deleted: #68645d;
+  --ink-revision: #66625b;
+  --ink-wash: rgba(30, 28, 26, 0.045);
+  --ink-hover-wash: rgba(30, 28, 26, 0.06);
+  --ink-disabled-wash: rgba(30, 28, 26, 0.035);
+  --quote-underline: rgba(114, 109, 101, 0.58);
   --seal-selection: rgba(163, 49, 39, 0.18);
   --seal-faint: rgba(163, 49, 39, 0.06);
   --seal-line-faint: rgba(163, 49, 39, 0.22);
@@ -53,14 +53,14 @@
   --seal-line-hover: rgba(163, 49, 39, 0.4);
   --seal-line-hotspot: rgba(163, 49, 39, 0.45);
   --seal-underline-hover: rgba(163, 49, 39, 0.5);
-  --backdrop: rgba(36, 40, 34, 0.42);
-  --shadow-paper: 0 1px 2px rgba(30, 34, 29, 0.05), 0 14px 26px -20px rgba(30, 34, 29, 0.5);
-  --shadow-invitation: 0 1px 2px rgba(30, 34, 29, 0.05), 0 10px 22px -16px rgba(30, 34, 29, 0.4);
-  --shadow-invitation-hover: 0 2px 4px rgba(30, 34, 29, 0.06), 0 16px 26px -16px rgba(30, 34, 29, 0.45);
-  --shadow-hotspot: 0 1px 3px rgba(30, 34, 29, 0.12);
-  --shadow-attachment: 0 1px 2px rgba(30, 34, 29, 0.04);
-  --shadow-attachment-hover: 0 2px 6px rgba(30, 34, 29, 0.09);
-  --shadow-dialog: 0 24px 60px -20px rgba(30, 34, 29, 0.55);
+  --backdrop: rgba(30, 28, 26, 0.42);
+  --shadow-paper: 0 1px 2px rgba(30, 28, 26, 0.05), 0 14px 28px -20px rgba(30, 28, 26, 0.46);
+  --shadow-invitation: 0 1px 2px rgba(30, 28, 26, 0.05), 0 10px 22px -16px rgba(30, 28, 26, 0.36);
+  --shadow-invitation-hover: 0 2px 4px rgba(30, 28, 26, 0.06), 0 16px 26px -16px rgba(30, 28, 26, 0.42);
+  --shadow-hotspot: 0 1px 3px rgba(30, 28, 26, 0.12);
+  --shadow-attachment: 0 1px 2px rgba(30, 28, 26, 0.04);
+  --shadow-attachment-hover: 0 2px 6px rgba(30, 28, 26, 0.09);
+  --shadow-dialog: 0 24px 60px -20px rgba(30, 28, 26, 0.52);
   --text-document: 0.98rem;
   --text-dialogue: 0.9rem;
   --text-small: 0.86rem;
