@@ -11,7 +11,7 @@ export type Outcome = "sign" | "leave";
 export type Phase = "active" | "refused" | "ended";
 export interface ReturnRoute { ifFile?: string; go: string }
 export interface ProofAnswer { lines: string[]; go: string; unlessAmended?: string; partial?: boolean }
-export interface ProofMistake extends ProofAnswer { excludes?: string[] }
+export interface ProofMistake extends ProofAnswer { excludes?: string[]; harmless?: boolean }
 export interface Proof {
   anchor?: "reply";
   steps: string[];
@@ -92,7 +92,7 @@ export type EventData =
   | { kind: "file"; document: string; version: number; name: string; revised: boolean }
   | { kind: "amendment"; title: string; recovered: number }
   | { kind: "setback"; counter: "deadlocks" | "wrong"; patience: number }
-  | { kind: "submission"; quotes: Quote[]; accepted: boolean; claim?: string; speaker?: string }
+  | { kind: "submission"; quotes: Quote[]; accepted: boolean; harmless?: boolean; claim?: string; speaker?: string }
   | { kind: "discovery"; label: string; text: string }
   | { kind: "locate"; document: string; line?: string }
   | { kind: "review"; mode: "finish" | "files" };

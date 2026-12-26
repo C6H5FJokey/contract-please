@@ -3,7 +3,7 @@ import { campusCard } from "../campus-card.js";
 
 export const boshi: Chapter = {
   "id": "boshi-pay",
-  "revision": 4,
+  "revision": 5,
   "title": "泊石展务",
   "setting": "岗位：展务执行助理",
   "teaser": "面试说税前八千，签前先看清纸上怎么算。",
@@ -214,10 +214,10 @@ export const boshi: Chapter = {
   },
   "amendments": {
     "fixed": {
-      "title": "固定工资写入正文",
-      "edited": "我的固定工资谈到了税前 7,400 元/月，合同和薪酬确认单写的都是这个数，试用期也不另折减。",
-      "open": "正常出勤我能拿到的固定工资还是 6,800 元。面试时说的固定八千没有写进去。",
-      "lesson": "我得比的是面试和确认单上的两个固定工资。正文里的「月度薪酬标准」看着也是八千，但它没说八千全是固定的。",
+      "title": "固定工资写入正文（试用期不折减）",
+      "edited": "正常出勤的税前固定工资落成了 7,400 元/月，合同和确认单写的都是这个数，试用期也不打八折。",
+      "open": "确认单上固定工资还是 6,800 元；要是按正文里试用期 80% 算，头两个月更只剩 5,440 元。",
+      "lesson": "合同里写着八千的「月度薪酬标准」只是总包口径；要比固定工资，得把面试答应的固定数和确认单上真正的固定项摆在一起。",
       "recap": [
         { "document": "contract", "line": "quote" },
         { "document": "payroll", "line": "fixed" }
@@ -226,7 +226,7 @@ export const boshi: Chapter = {
         {
           "document": "contract",
           "line": "quote",
-          "text": "乙方标准工时税前固定工资为 7,400 元/月（人民币），试用期工资按《项目岗薪酬确认单》固定工资项同等标准执行，不另设津贴折抵。"
+          "text": "乙方标准工时税前固定工资为 7,400 元/月（人民币），试用期工资按《项目岗薪酬确认单》固定工资项同等标准执行，不另打折，亦不另设津贴折抵。"
         },
         {
           "document": "payroll",
@@ -243,9 +243,9 @@ export const boshi: Chapter = {
     },
     "weekend": {
       "title": "周六按实际工时另结",
-      "edited": "我周六做了多少工时，未安排补休的就依法按不低于 200% 的休息日加班标准另结。运营还可能排我两个周六。",
-      "open": "只去一个周六，我就拿不到这笔津贴。原确认单上也没写按实际工时补差。",
-      "lesson": "林悦说去一场算一场，确认单却写要去满两次。我得引用发钱的条件；拟排班只能告诉我哪天要到场。",
+      "edited": "删掉了「做满两次才发」的门槛；周六没排补休的部分，按现场实际工时依法以休息日双倍加班标准另结。",
+      "open": "确认单仍写着必须做满两次周六才发津贴，也不按小时折算。碰上第二场改期取消，第一场就白干了。",
+      "lesson": "排班表只说明哪天要去现场，发不发钱得看确认单里的结算条件。口头说去一场算一场，不落进纸面就不算数。",
       "recap": [
         { "document": "contract", "line": "basis" },
         { "document": "payroll", "line": "extra" }
@@ -280,10 +280,10 @@ export const boshi: Chapter = {
       ]
     },
     "timeRecords": {
-      "title": "本人可核对周六工时",
-      "edited": "每月结算前（不晚于次月 5 日）我能收到自己的周六工时明细，漏记或错记可以找运营主管核对更正。",
-      "open": "周六工时由运营主管记录。合同里还没有约定结算前给我核对明细。",
-      "lesson": "按工时结算以后，我还得能核对用来算钱的那份记录。",
+      "title": "结算前核对本人周六工时",
+      "edited": "每月发薪结算前（不晚于次月 5 日）运营会先把我自己的周六工时明细发来核对，漏记错记可找现场主管复核更正。",
+      "open": "周六工时仍只在运营主管手里单方汇总，发薪前没有本人核对和更正渠道。",
+      "lesson": "谈成了按实际工时结算，还得把「发薪前谁来核对工时记录」一并写稳。",
       "recap": [
         { "document": "contract", "line": "record" },
         { "document": "payroll", "line": "difference" }
@@ -362,15 +362,17 @@ export const boshi: Chapter = {
   "endings": {
     "sign": {
       "title": "已签署当前版本",
-      "detail": "我签的是现在这版。最后谈下来的条件，我再记一遍。"
+      "detail": "落笔之后，合同与薪酬确认单的现行条款就会跟着我进二号馆。最后谈下的条件，我再核一遍。"
     },
     "leave": {
       "title": "未签署合同",
-      "detail": "我没签。最后桌上是这份条件，我记下来，下次看合同还能用上。"
+      "detail": "这次我先收手了。手里的记录和看出来的坑我都留着，下份 offer 还能用得上。"
     }
   },
   "proofs": {
     "fixedWindow": {
+      "anchor": "reply",
+      "preserveDraft": true,
       "steps": [
         "fixedWindow_step_1",
         "fixedWindow_step_2"
@@ -387,11 +389,27 @@ export const boshi: Chapter = {
       "mistakes": [
         {
           "lines": [
+            "campusCard.card"
+          ],
+          "partial": true,
+          "harmless": true,
+          "go": "card_fixed"
+        },
+        {
+          "lines": [
             "contract.quote",
             "payroll.fixed"
           ],
           "unlessAmended": "weekend",
           "go": "fixedWindow_mistake_1"
+        },
+        {
+          "lines": [
+            "contract.quote",
+            "interview.fixed"
+          ],
+          "unlessAmended": "weekend",
+          "go": "fixedWindow_mistake_2"
         }
       ],
       "wrong": "fixedWindow_wrong",
@@ -405,12 +423,13 @@ export const boshi: Chapter = {
         }
       ],
       "defer": {
-        "text": "先沉默",
+        "text": "我先再核一遍文件",
         "go": "fixedWindow_defer"
       }
     },
     "weekendWindow": {
       "anchor": "reply",
+      "preserveDraft": true,
       "steps": [
         "weekendWindow_step_1"
       ],
@@ -425,6 +444,14 @@ export const boshi: Chapter = {
       "mistakes": [
         {
           "lines": [
+            "campusCard.card"
+          ],
+          "partial": true,
+          "harmless": true,
+          "go": "card_weekend"
+        },
+        {
+          "lines": [
             "roster.saturday"
           ],
           "go": "weekendWindow_mistake_1"
@@ -434,12 +461,6 @@ export const boshi: Chapter = {
             "interview.extra"
           ],
           "go": "weekendWindow_mistake_2"
-        },
-        {
-          "lines": [
-            "campusCard.card"
-          ],
-          "go": "weekendWindow_mistake_card"
         }
       ],
       "wrong": "weekendWindow_wrong",
@@ -449,7 +470,7 @@ export const boshi: Chapter = {
         }
       ],
       "defer": {
-        "text": "先换个话题",
+        "text": "我先再对一下单子",
         "go": "weekendWindow_defer"
       }
     }

@@ -562,27 +562,40 @@ export function mountNegotiation(entry: ChapterEntry) {
         announce(`${event.revised ? "收到改稿" : "收到文件"}：${event.name}`);
       }
     } else if (event.kind === "submission") {
-      row = node("article", "submission");
-      const heading = node("div", "submission-heading");
-      const reuse = button("沿用这组引文", () => {
-        if (playing || !view.proof) return;
-        reused = event.quotes;
-        pickQuote(nextReused());
-        scrollToEnd();
-      }, "text-action reuse");
-      heading.append(node("strong", "", "原文对照"),
-        node("span", `result-tag ${event.accepted ? "matched" : ""}`, event.accepted ? "对照成立" : "对照未成立"),
-        reuse);
-      row.append(heading);
-      if (event.claim) {
-        const item = node("blockquote");
-        item.append(node("cite", "", `${speakerContact(event.speaker).name}刚才的原话`), node("p", "", event.claim));
-        row.append(item);
-      }
-      for (const quote of event.quotes) {
-        const item = node("blockquote");
-        item.append(node("cite", "", `${quote.name}（第 ${quote.version} 版）`), node("p", "", quote.text));
-        row.append(item);
+      if (event.harmless) {
+        row = node("article", "submission harmless");
+        const heading = node("div", "submission-heading");
+        heading.append(node("strong", "", "随身物件"),
+          node("span", "result-tag harmless", "小插曲 · 不扣耐心"));
+        row.append(heading);
+        for (const quote of event.quotes) {
+          const item = node("blockquote");
+          item.append(node("cite", "", quote.name), node("p", "", quote.text));
+          row.append(item);
+        }
+      } else {
+        row = node("article", "submission");
+        const heading = node("div", "submission-heading");
+        const reuse = button("沿用这组引文", () => {
+          if (playing || !view.proof) return;
+          reused = event.quotes;
+          pickQuote(nextReused());
+          scrollToEnd();
+        }, "text-action reuse");
+        heading.append(node("strong", "", "原文对照"),
+          node("span", `result-tag ${event.accepted ? "matched" : ""}`, event.accepted ? "对照成立" : "对照未成立"),
+          reuse);
+        row.append(heading);
+        if (event.claim) {
+          const item = node("blockquote");
+          item.append(node("cite", "", `${speakerContact(event.speaker).name}刚才的原话`), node("p", "", event.claim));
+          row.append(item);
+        }
+        for (const quote of event.quotes) {
+          const item = node("blockquote");
+          item.append(node("cite", "", `${quote.name}（第 ${quote.version} 版）`), node("p", "", quote.text));
+          row.append(item);
+        }
       }
     } else if (event.kind === "setback") {
       displayPatience = event.patience;

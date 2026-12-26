@@ -263,22 +263,24 @@ test("each confirmation reveals the next thought without grading, and the first 
   const response = game.view().events.find(event => event.id === correct.id + 1);
   assert.ok(response?.kind === "message");
   assert.equal(response.who, "player");
-  assert.match(response.text, /固定八千.*正常工时.*六千八/);
+  assert.match(response.text, /固定八千.*标准工时.*六千八/);
 });
 
-test("silence after confirming one line is free and the next attempt starts at its first step", () => {
+test("deferring after confirming one line is free and preserves the confirmed draft in Boshi", () => {
   const game = start();
   openTopic(game, "salary");
   choose(game, "lines", "confirm");
   assert.ok(game.act({ type: "cite", ref: fixedPair[1] }));
   const reply = game.act({ type: "defer" });
   assert.ok(reply);
-  assert.ok(reply.some(event => event.kind === "thought" && event.text.startsWith("（我先")));
+  assert.ok(reply.some(event => event.kind === "thought" && /先把她刚才这句话记下来/.test(event.text)));
   assert.equal(game.view().patience, 5);
   assert.equal(game.view().stats.submissions, 0);
   assert.equal(game.view().review.activeTopic, "salary");
   choose(game, "confirm");
-  assert.equal(game.view().proof?.confirmed.length, 0);
+  assert.equal(game.view().proof?.confirmed.length, 1);
+  assert.equal(game.view().proof?.confirmed[0].line, "fixed");
+  assert.ok(game.view().proof?.claim);
 });
 
 test("the monthly total is not a fixed wage; the failed submission is saved with its exact quotes", () => {
@@ -288,8 +290,8 @@ test("the monthly total is not a fixed wage; the failed submission is saved with
   const submission = present(game, wrongFixed);
   assert.equal(submission.accepted, false);
   const feedback = game.view().events.filter(event => event.id > submission.id);
-  assert.match(eventText(feedback.find(event => event.kind === "message" && event.who === "contact")), /总包.*没说八千全是固定工资/);
-  assert.match(eventText(feedback.find(event => event.kind === "thought")), /一个是总数，一个是明细/);
+  assert.match(eventText(feedback.find(event => event.kind === "message" && event.who === "contact")), /总包.*没在正文里写八千全是底薪/);
+  assert.match(eventText(feedback.find(event => event.kind === "thought")), /总包标准.*另一份记录/);
   assert.equal(game.view().patience, 4);
   const previous = game.view();
   game = openNegotiation(boshi, story, JSON.parse(JSON.stringify(game.save())));
@@ -297,6 +299,11 @@ test("the monthly total is not a fixed wage; the failed submission is saved with
   choose(game, "confirm");
   assert.deepEqual(present(game, submission.quotes).quotes, submission.quotes);
   assert.equal(game.view().patience, 3);
+  choose(game, "confirm");
+  const sameTotal = present(game, [ref("contract", "quote"), ref("interview", "fixed")]);
+  assert.equal(sameTotal.accepted, false);
+  const sameFeedback = game.view().events.filter(event => event.id > sameTotal.id);
+  assert.match(eventText(sameFeedback.find(event => event.kind === "thought")), /六千八/);
 });
 
 test("only a written amendment recovers one point and it updates both files", () => {
@@ -336,8 +343,8 @@ test("a single quote can directly rebut the latest statement; a roster is not a 
   assert.equal(game.view().proof?.count, 1);
   assert.equal(present(game, [ref("roster", "saturday")]).accepted, false);
   const feedback = game.view().events.slice(-3);
-  assert.match(eventText(feedback.find(event => event.kind === "message" && event.who === "contact")), /排班.*只写你哪天要去/);
-  assert.match(eventText(feedback.find(event => event.kind === "thought")), /得看薪酬单/);
+  assert.match(eventText(feedback.find(event => event.kind === "message" && event.who === "contact")), /拟排班.*只写你哪天要到场/);
+  assert.match(eventText(feedback.find(event => event.kind === "thought")), /薪酬确认单/);
   choose(game, "one");
   const correct = present(game, weekendLine());
   assert.ok(correct.accepted);
@@ -347,7 +354,7 @@ test("a single quote can directly rebut the latest statement; a roster is not a 
   const response = game.view().events.find(event => event.id === correct.id + 1);
   assert.ok(response?.kind === "message");
   assert.equal(response.who, "player");
-  assert.match(response.text, /做满两次才发.*第二场临时取消.*拿不到钱/);
+  assert.match(response.text, /须完成当月两次周六布撤展轮值.*第二场临时取消.*一分钱拿不到/);
   choose(game, "check", "accept");
   assert.equal(game.view().patience, 5);
   assert.equal(game.view().stats.submissions, 2);
@@ -356,20 +363,67 @@ test("a single quote can directly rebut the latest statement; a roster is not a 
   assert.match(lines(game, "roster").join(" "), /须到场/);
 });
 
-test("the campus card is available from the start and follows the normal proof rules", () => {
-  const game = start();
+test("the campus card triggers zero-penalty character Easter eggs across Chapter 1 and Chapter 2 without losing progress", () => {
+  // Chapter 1: fixedWindow (preserves already-confirmed quote 1!) and weekendWindow (repeat line)
+  let game = start();
   assert.equal(latest(game, "campusCard")?.name, "校园一卡通");
+  openTopic(game, "salary");
+  choose(game, "lines", "confirm");
+  assert.ok(game.act({ type: "cite", ref: ref("interview", "fixed") }));
+  assert.equal(game.view().proof?.confirmed.length, 1);
+  const fixedCard = game.act({ type: "cite", ref: ref("campusCard", "card") })!;
+  assert.ok(fixedCard.some(event => event.kind === "submission" && event.harmless === true && event.accepted === false));
+  assert.match(eventText(fixedCard.find(event => event.kind === "message" && event.who === "contact")), /学校饭卡/);
+  assert.equal(game.view().patience, 5);
+  assert.equal(game.view().stats.wrong, 0);
+  assert.equal(game.view().proof?.confirmed.length, 1);
+  assert.equal(game.view().proof?.confirmed[0].line, "fixed");
 
-  openTopic(game, "copy");
-  choose(game, "files");
+  // Save/reload preserves harmless Easter egg state cleanly
+  game = openNegotiation(boshi, story, game.save());
+  assert.equal(game.view().patience, 5);
+  assert.equal(game.view().proof?.confirmed.length, 1);
+  assert.ok(game.act({ type: "cite", ref: ref("payroll", "fixed") })?.some(event => event.kind === "submission" && event.accepted));
+  choose(game, "accept");
+
+  // Second time in weekendWindow uses Lin Yue's repeat reaction and still costs 0 patience
   openTopic(game, "hours");
   choose(game, "one");
-  const submission = present(game, [ref("campusCard", "card")]);
-  assert.equal(submission.accepted, false);
-  assert.match(eventText(game.view().events.find(event => event.id === submission.id + 1)), /工资还是打银行卡/);
-  assert.equal(game.view().patience, 4);
-  assert.equal(game.view().review.activeTopic, "hours");
-  assert.ok(game.view().choices.some(choice => choice.id === "one"));
+  const repeatCard = game.act({ type: "cite", ref: ref("campusCard", "card") })!;
+  assert.ok(repeatCard.some(event => event.kind === "submission" && event.harmless === true));
+  assert.match(eventText(repeatCard.find(event => event.kind === "message" && event.who === "contact")), /刚才看过啦/);
+  assert.equal(game.view().patience, 5);
+  assert.equal(game.view().stats.wrong, 0);
+  assert.ok(game.view().proof);
+
+  // Chapter 2: Xu Ran (P1), Meng Qiao (P2 when joined), and Zheng Heng (P6) all respond harmlessly
+  const yuchuan = startSecond();
+  openTopic(yuchuan, "01");
+  choose(yuchuan, "management");
+  yuchuan.act({ type: "endTopic" });
+
+  openTopic(yuchuan, "01");
+  choose(yuchuan, "pay", "promise");
+  const xuCard = yuchuan.act({ type: "cite", ref: ref("campusCard", "card") })!;
+  assert.match(eventText(xuCard.find(event => event.kind === "message" && event.who === "contact")), /毕业证之前已经核过了/);
+  assert.equal(yuchuan.view().patience, 5);
+  assert.ok(yuchuan.act({ type: "defer" }));
+  yuchuan.act({ type: "endTopic" });
+
+  openTopic(yuchuan, "02");
+  choose(yuchuan, "probation");
+  const mengCard = yuchuan.act({ type: "cite", ref: ref("campusCard", "card") })!;
+  assert.match(eventText(mengCard.find(event => event.kind === "message" && event.speaker === "meng")), /别拿它刷我们门禁/);
+  assert.equal(yuchuan.view().patience, 5);
+  assert.ok(yuchuan.act({ type: "defer" }));
+  yuchuan.act({ type: "endTopic" });
+
+  openTopic(yuchuan, "06");
+  choose(yuchuan, "file", "access", "promise");
+  const zhengCard = yuchuan.act({ type: "cite", ref: ref("campusCard", "card") })!;
+  assert.match(eventText(zhengCard.find(event => event.kind === "message" && event.speaker === "zheng")), /不怀疑你上过学/);
+  assert.equal(yuchuan.view().patience, 5);
+  assert.equal(yuchuan.view().stats.wrong, 0);
 });
 
 test("an old quote changed by an amendment remains in the archive but cannot prove the new version", () => {
@@ -383,7 +437,8 @@ test("an old quote changed by an amendment remains in the archive but cannot pro
   const stale = present(game, weekendLine());
   assert.equal(stale.accepted, false);
   assert.match(stale.quotes[0].text, /计入招聘所列的 8,000/);
-  assert.match(eventText(game.view().events.at(-2)), /上一版/);
+  assert.match(eventText(game.view().events.at(-3)), /改之前的旧稿/);
+  assert.match(eventText(game.view().events.at(-2)), /最新版里的原文/);
   choose(game, "one");
   assert.ok(present(game, weekendLine(2)).accepted);
   choose(game, "accept");
@@ -515,7 +570,7 @@ test("at zero, only leave or a full-patience continuation is available; continui
   }
   assert.equal(game.view().phase, "refused");
   assert.equal(game.view().patience, 0);
-  assert.match(eventText(game.view().events.at(-2)), /把签署停一下/);
+  assert.match(eventText(game.view().events.at(-2)), /电子签流程暂停一下/);
   assert.equal(game.act({ type: "choose", id: "one" }), null);
   assert.equal(game.act({ type: "openTopic", from: "clause", id: "term" }), null);
   assert.equal(game.act({ type: "finish", result: "sign" }), null);
@@ -650,9 +705,11 @@ test("Boshi retains proved offers across pauses and keeps the 7400 counteroffer 
   assert.ok(present(game, weekendLine(2)).accepted);
   choose(game, "later");
   const resumedHours = openTopic(game, "hours");
-  assert.match(eventText(resumedHours[1]), /删掉两次轮值的门槛/);
+  assert.match(eventText(resumedHours[1]), /把「做满两次」的门槛删掉/);
   choose(game, "accept");
   assert.deepEqual(game.view().amendments, ["fixed", "weekend"]);
+  const ended = game.act({ type: "finish", result: "sign" })!;
+  assert.ok(ended.some(event => event.kind === "thought" && /核心的钱算守住了/.test(event.text)));
 });
 
 test("Boshi hours topic does not spoil or open weekend proof before the payroll sheet is obtained elsewhere", () => {

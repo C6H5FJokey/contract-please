@@ -74,7 +74,7 @@ export function createDialogue(compiled: string, conditions: {
     go,
     choices,
     choose(index: number) { story.ChooseChoiceIndex(index); return read(); },
-    fragment(knot: string) {
+    fragment(knot: string, keepVariables = false) {
       const before = story.state.ToJson();
       try {
         const cues = [...go(knot)];
@@ -82,9 +82,18 @@ export function createDialogue(compiled: string, conditions: {
           !(cue.kind === "signing" && cue.action === "send"))) {
           throw new Error(`Ink fragment must end without choices or transitions: ${knot}`);
         }
-        return cues;
-      } finally {
+        if (keepVariables) {
+          const after = JSON.parse(story.state.ToJson()) as { variablesState?: Record<string, unknown> };
+          const restored = JSON.parse(before) as { variablesState?: Record<string, unknown> };
+          restored.variablesState = after.variablesState;
+          story.state.LoadJson(JSON.stringify(restored));
+          return cues;
+        }
         story.state.LoadJson(before);
+        return cues;
+      } catch (error) {
+        story.state.LoadJson(before);
+        throw error;
       }
     },
   };

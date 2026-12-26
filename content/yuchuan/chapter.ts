@@ -701,6 +701,14 @@ export const yuchuan: Chapter = {
       ],
       "mistakes": [
         {
+          "go": "p_card_xu",
+          "lines": [
+            "campusCard.card"
+          ],
+          "partial": true,
+          "harmless": true
+        },
+        {
           "go": "p1roles",
           "lines": [
             "D00.01"
@@ -810,6 +818,14 @@ export const yuchuan: Chapter = {
       ],
       "mistakes": [
         {
+          "go": "p_card_p2",
+          "lines": [
+            "campusCard.card"
+          ],
+          "partial": true,
+          "harmless": true
+        },
+        {
           "go": "p2hours",
           "lines": [
             "D00.03b"
@@ -913,6 +929,14 @@ export const yuchuan: Chapter = {
       ],
       "mistakes": [
         {
+          "go": "p_card_xu",
+          "lines": [
+            "campusCard.card"
+          ],
+          "partial": true,
+          "harmless": true
+        },
+        {
           "go": "p3same",
           "lines": [
             "D01.03"
@@ -969,6 +993,14 @@ export const yuchuan: Chapter = {
         }
       ],
       "mistakes": [
+        {
+          "go": "p_card_xu",
+          "lines": [
+            "campusCard.card"
+          ],
+          "partial": true,
+          "harmless": true
+        },
         {
           "go": "p4receipt",
           "lines": [
@@ -1031,6 +1063,14 @@ export const yuchuan: Chapter = {
         }
       ],
       "mistakes": [
+        {
+          "go": "p_card_xu",
+          "lines": [
+            "campusCard.card"
+          ],
+          "partial": true,
+          "harmless": true
+        },
         {
           "go": "p5money",
           "lines": [
@@ -1116,7 +1156,8 @@ export const yuchuan: Chapter = {
           "lines": [
             "campusCard.card"
           ],
-          "partial": true
+          "partial": true,
+          "harmless": true
         },
         {
           "go": "p6secret",

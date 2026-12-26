@@ -4,6 +4,9 @@ EXTERNAL has_proof(id)
 EXTERNAL in_game()
 VAR mengJoined = false
 VAR zhengJoined = false
+VAR cardXuShown = false
+VAR cardMengShown = false
+VAR cardZhengShown = false
 VAR offeredA1 = false
 VAR offeredA2 = false
 VAR offeredA3 = false
@@ -1353,9 +1356,36 @@ VAR offeredA6 = false
 至少下份工作去哪儿，不再被这张名单提前管死了。该保密的资料，我照样会守好。 # thought
 -> desk
 
+=== p_card_xu ===
+{not cardXuShown:
+    ~ cardXuShown = true
+    校园卡？毕业证之前已经核过了，不用补这个。留着没事，咱们还是看刚才那份文件。
+    至少没顺手再把我按在校生登记。卡先收回钱包，正经找原文吧。 # thought
+- else:
+    这张校园卡刚才看过了。我们接着看刚才那一项吧。
+    收好，不拿饭卡岔开话了。 # thought
+}
+-> END
+
+=== p_card_p2 ===
+{mengJoined && not cardMengShown:
+    ~ cardMengShown = true
+    校园卡？可以，别拿它刷我们门禁就行——里面还有六块三？那更该留着，以后交还工牌别连它也交给我们。 # speaker:meng
+    这六块三还得找时间回学校退。先放回钱包，继续对合同里的原文吧。 # thought
+- else:
+    -> p_card_xu
+}
+-> END
+
 === p6card ===
-校园卡我看到了。没人怀疑你上过学，可这跟我们刚才说的那条有什么关系？ # speaker:zheng
-卡是真的，可对上这件事也没用。 # thought
+{not cardZhengShown:
+    ~ cardZhengShown = true
+    这是你的校园卡。我不怀疑你上过学，但它说明不了刚才那条安排有什么矛盾。 # speaker:zheng
+    照片再清楚，也不是竞业名单的证据。先收好，找权限确认单和附件原文吧。 # thought
+- else:
+    这张卡我看过了。我们接着说刚才那一项吧。 # speaker:zheng
+    卡先收起来，别拿它耽误正事。 # thought
+}
 -> END
 
 

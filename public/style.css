@@ -1108,6 +1108,7 @@ select.version { cursor: pointer; }
   border-radius: 2px;
   background: var(--panel);
 }
+.submission.harmless { border-style: dashed; background: var(--paper); }
 .submission-heading {
   display: flex;
   flex-wrap: wrap;
@@ -1123,6 +1124,11 @@ select.version { cursor: pointer; }
   border-radius: 2px;
   color: var(--seal-mid);
   font-size: var(--text-caption);
+}
+.result-tag.harmless {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink-2);
 }
 .result-tag.matched {
   border-color: var(--seal);

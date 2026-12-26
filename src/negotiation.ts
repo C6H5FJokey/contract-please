@@ -227,9 +227,19 @@ export function openNegotiation(chapter: Chapter, compiled: string, saved?: Save
     } else if (command.type === "cite" && proof) {
       const quote = dossier.quote(command.ref);
       if (!quote || confirmed.some(other => lineKey(other) === lineKey(quote))) return null;
-      confirmed.push(quote);
-      if (confirmed.length === proof.steps.length) resolveProof(proof);
-      else emit(dialogue.fragment(proof.steps[confirmed.length]));
+      const harmless = proof.mistakes?.find(item =>
+        item.harmless &&
+        (!item.unlessAmended || !applied.includes(item.unlessAmended)) &&
+        !item.excludes?.some(id => confirmed.some(q => lineKey(q) === id) || lineKey(quote) === id) &&
+        item.lines.length === 1 && item.lines[0] === lineKey(quote));
+      if (harmless) {
+        add({ kind: "submission", quotes: [quote], accepted: false, harmless: true });
+        emit(dialogue.fragment(harmless.go, true));
+      } else {
+        confirmed.push(quote);
+        if (confirmed.length === proof.steps.length) resolveProof(proof);
+        else emit(dialogue.fragment(proof.steps[confirmed.length]));
+      }
     } else if (command.type === "revise" && proof) {
       if (!Number.isInteger(command.index) || command.index < 0 || command.index >= confirmed.length) return null;
       confirmed = confirmed.slice(0, command.index);

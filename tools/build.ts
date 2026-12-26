@@ -84,8 +84,11 @@ function validate(chapter: Chapter, source: string, story: ReturnType<Compiler["
     knot(rule.defer.go);
     back(rule.back);
     for (const answer of [...rule.accepts, ...(rule.mistakes ?? [])]) {
+      const isMistake = !rule.accepts.includes(answer);
+      const isHarmless = "harmless" in answer && Boolean(answer.harmless);
+      const partial = Boolean(answer.partial || isHarmless);
       need(new Set(answer.lines).size === answer.lines.length && answer.lines.length <= rule.steps.length &&
-        answer.lines.length >= (answer.partial ? 1 : min) && (!answer.partial || !rule.accepts.includes(answer)),
+        answer.lines.length >= (partial ? 1 : min) && (!partial || isMistake) && (!isHarmless || answer.lines.length === 1),
       "proof answer has wrong number of distinct lines");
       answer.lines.forEach(line);
       knot(answer.go);
